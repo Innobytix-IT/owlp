@@ -1,0 +1,13 @@
+{
+  "protocol": "owlp-1.0",
+  "name": "Ilija WASM — innobytix-it.de",
+  "description": "Browser-native AI assistant with P2P compute mesh",
+  "signaling": "https://innobytix-it.de/ilija_wasm/signaling.php",
+  "models": [
+    "SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+    "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    "Llama-3.2-3B-Instruct-q4f16_1-MLC"
+  ],
+  "features": ["compute", "pex", "relay-signaling", "failover"],
+  "contact": "manuel.person@outlook.de"
+}

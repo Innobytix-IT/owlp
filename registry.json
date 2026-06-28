@@ -1,0 +1,18 @@
+{
+  "protocol": "owlp-1.0",
+  "description": "OWLP Bootstrap Registry — community-maintained list of active nodes",
+  "updated": "2026-06-28",
+  "total_nodes": 1,
+  "nodes": [
+    {
+      "name": "Ilija WASM — innobytix-it.de",
+      "signaling_base": "https://innobytix-it.de/ilija_wasm",
+      "signaling": "https://innobytix-it.de/ilija_wasm/signaling.php",
+      "well_known": "https://innobytix-it.de/ilija_wasm/.well-known/webllm-node.json",
+      "source": "manual",
+      "active": true,
+      "discovered": "2026-06-28",
+      "last_checked": "2026-06-28"
+    }
+  ]
+}
