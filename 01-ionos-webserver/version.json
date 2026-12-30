@@ -1,0 +1,18 @@
+{
+  "_hinweis": "Fassungsstand des Genesis-Sticks. start.py vergleicht ihn mit der Datei VERSION im Stammverzeichnis des Sticks und zeigt bei Bedarf einen Hinweis an. Es wird NICHTS automatisch geladen oder ersetzt — der Mensch entscheidet.",
+  "version": "2026-09-01",
+  "download": "https://innobytix-it.de/eulennetzwerk/welcome.html",
+  "aenderungen": [
+    "Rueckfallebene: Nachrichten gingen zwischen zwei Servern verloren, ohne dass es jemand sah",
+    "Nicht zugestellte Nachrichten werden jetzt im Verlauf gekennzeichnet",
+    "Notfall-Merkblatt zusaetzlich als eigene Seite: ohne Programm lesbar, zum Ausdrucken",
+    "Notfall-Merkblatt: acht Karten mit Sofort und Niemals, ohne KI und ohne Archiv",
+    "Notfall-Zuordnung: Notfallsprache trifft den richtigen Archivartikel",
+    "Herkunft jeder Antwort sichtbar, Quelle im Wortlaut abrufbar",
+    "Archivsuche im Browser, eigene Archive als unbestaetigt gekennzeichnet",
+    "Neue Gestaltung, Handy-Tastatur verdeckt die Eingabe nicht mehr",
+    "Weitergabe von Archiven und Modell im lokalen Netz, mit Wiederaufnahme"
+  ],
+  "dringend": true,
+  "warum_dringend": "Aeltere Fassungen verlieren Nachrichten zwischen zwei Servern, ohne es zu melden — und antworten auf Notfallfragen ohne geprueften Archivbezug."
+}

@@ -1,0 +1,16 @@
+{
+  "name": "03-v1-v2-bruecke",
+  "version": "1.0.0",
+  "description": "## Was hier ist",
+  "main": "gateway.js",
+  "scripts": {
+    "start": "node run_v1_v2_gateway.js --signaling http://localhost:8080/signaling.php --owlp-port 4712",
+    "start:ionos": "node run_v1_v2_gateway.js --signaling https://innobytix-it.de/eulennetzwerk/signaling.php --owlp-port 4712"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "node-datachannel": "^0.32.3"
+  }
+}

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilija Admin</title>
+<style>
+  :root {
+    --bg: #17150f; --panel: #201d16; --accent: #c68a42;
+    --ink: #ece4d3; --muted: #9c9184; --ok: #5ba05b;
+    --err: #c1442a; --warn: #c68a42;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: 'Segoe UI', sans-serif;
+         min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .card { background: var(--panel); border-radius: 12px; padding: 32px;
+          width: 100%; max-width: 480px; margin: 20px; }
+  h1 { color: var(--accent); font-size: 22px; margin-bottom: 6px; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 14px; }
+  input[type=password], select {
+    width: 100%; padding: 10px 12px; background: var(--bg);
+    border: 1px solid #3a3529; border-radius: 6px; color: var(--ink);
+    font-size: 14px; }
+  input[type=password]:focus, select:focus { outline: none; border-color: var(--accent); }
+  .btn { display: block; width: 100%; padding: 12px; margin-top: 18px;
+         background: var(--accent); color: var(--bg); border: none;
+         border-radius: 8px; font-size: 15px; font-weight: bold;
+         cursor: pointer; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-danger { background: var(--err); color: white; }
+  .btn-secondary { background: #3a3529; color: var(--ink); }
+  .status-row { display: flex; align-items: center; gap: 10px;
+                padding: 10px 0; border-bottom: 1px solid #201d16; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-ok { background: var(--ok); }
+  .dot-err { background: var(--err); }
+  .dot-warn { background: var(--warn); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px;
+           background: #3a3529; color: var(--muted); margin-left: auto; }
+  .session-bar { font-size: 11px; color: var(--muted); text-align: right;
+                 margin-bottom: 16px; }
+  .session-bar span { color: var(--accent); font-weight: bold; }
+  .msg { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-top: 12px; }
+  .msg-ok { background: #1f2a18; color: var(--ok); }
+  .msg-err { background: #2e1c14; color: var(--err); }
+  #login-view, #admin-view { display: none; }
+  .section-title { font-size: 11px; color: var(--muted); text-transform: uppercase;
+                   letter-spacing: 1px; margin: 20px 0 8px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🔵 Ilija Admin</h1>
+  <div class="subtitle">Modellsteuerung — nur für Berechtigte</div>
+
+  <!-- LOGIN -->
+  <div id="login-view">
+    <label>Admin-Passwort</label>
+    <input type="password" id="pw" placeholder="Passwort eingeben"
+           onkeydown="if(event.key==='Enter')login()">
+    <button class="btn" onclick="login()">Anmelden</button>
+    <div id="login-msg"></div>
+  </div>
+
+  <!-- ADMIN -->
+  <div id="admin-view">
+    <div class="session-bar">
+      Angemeldet · Session läuft ab in <span id="countdown">15:00</span>
+    </div>
+
+    <div class="section-title">System-Status</div>
+    <div class="status-row">
+      <div class="dot" id="dot-modell"></div>
+      <span>KI-Modell</span>
+      <span class="badge" id="badge-modell">—</span>
+    </div>
+    <div class="status-row">
+      <div class="dot" id="dot-kiwix"></div>
+      <span>Wikipedia-Archiv</span>
+      <span class="badge" id="badge-kiwix">—</span>
+    </div>
+    <div class="status-row">
+      <div class="dot dot-ok"></div>
+      <span>WLAN</span>
+      <span class="badge" id="badge-wlan">—</span>
+    </div>
+
+    <div class="section-title">Modell wechseln</div>
+    <label>Verfügbare Modelle</label>
+    <select id="modell-select"></select>
+    <button class="btn" onclick="modellStarten()">Modell laden und starten</button>
+    <button class="btn btn-secondary" style="margin-top:8px" onclick="modellStoppen()">
+      Modell stoppen
+    </button>
+
+    <div class="section-title">System</div>
+    <button class="btn btn-danger" onclick="neustart()">System neu starten</button>
+    <button class="btn btn-secondary" style="margin-top:8px" onclick="abmelden()">
+      Abmelden
+    </button>
+
+    <div id="admin-msg"></div>
+  </div>
+</div>
+
+<script>
+const API = 'http://' + location.hostname + ':8090';
+let token = sessionStorage.getItem('ilija_admin_token');
+let sessionEnde = null;
+let countdownTimer = null;
+let statusTimer = null;
+
+async function api(method, pfad, body) {
+    const opts = {
+        method, headers: { 'Content-Type': 'application/json' }
+    };
+    if (token) opts.headers['X-Session'] = token;
+    if (body) opts.body = JSON.stringify(body);
+    const r = await fetch(API + pfad, opts);
+    return r.json();
+}
+
+async function login() {
+    const pw = document.getElementById('pw').value;
+    if (!pw) return;
+    document.querySelector('#login-view .btn').disabled = true;
+    const data = await api('POST', '/admin/login', { passwort: pw });
+    if (data.ok) {
+        token = data.token;
+        sessionStorage.setItem('ilija_admin_token', token);
+        sessionEnde = Date.now() + data.ablauf_minuten * 60 * 1000;
+        zeigeAdmin();
+    } else {
+        document.getElementById('login-msg').innerHTML =
+            '<div class="msg msg-err">❌ Falsches Passwort</div>';
+        document.querySelector('#login-view .btn').disabled = false;
+    }
+}
+
+function zeigeAdmin() {
+    document.getElementById('login-view').style.display = 'none';
+    document.getElementById('admin-view').style.display = 'block';
+    startCountdown();
+    ladeStatus();
+    statusTimer = setInterval(ladeStatus, 10000);
+}
+
+function zeigeLogin() {
+    document.getElementById('login-view').style.display = 'block';
+    document.getElementById('admin-view').style.display = 'none';
+    clearInterval(countdownTimer);
+    clearInterval(statusTimer);
+}
+
+function startCountdown() {
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(() => {
+        const rest = Math.max(0, sessionEnde - Date.now());
+        const min = String(Math.floor(rest / 60000)).padStart(2, '0');
+        const sek = String(Math.floor((rest % 60000) / 1000)).padStart(2, '0');
+        document.getElementById('countdown').textContent = `${min}:${sek}`;
+        if (rest <= 0) { abmelden(); }
+    }, 1000);
+}
+
+async function ladeStatus() {
+    const data = await api('GET', '/admin/status');
+    if (!data.ok) { abmelden(); return; }
+
+    // Modell-Status
+    const dotM = document.getElementById('dot-modell');
+    const badgeM = document.getElementById('badge-modell');
+    if (data.llama_laeuft) {
+        dotM.className = 'dot dot-ok';
+        badgeM.textContent = data.modell_aktiv || 'läuft';
+    } else {
+        dotM.className = 'dot dot-err';
+        badgeM.textContent = 'gestoppt';
+    }
+
+    // Kiwix-Status
+    const dotK = document.getElementById('dot-kiwix');
+    const badgeK = document.getElementById('badge-kiwix');
+    if (data.kiwix_laeuft) {
+        dotK.className = 'dot dot-ok';
+        badgeK.textContent = data.archiv_aktiv || 'läuft';
+    } else {
+        dotK.className = 'dot ' + (data.archive.length ? 'dot-warn' : 'dot-err');
+        badgeK.textContent = data.archive.length ? 'gestoppt' : 'kein Archiv';
+    }
+
+    // WLAN
+    document.getElementById('badge-wlan').textContent = data.wlan || '—';
+
+    // Modell-Auswahl befüllen
+    const sel = document.getElementById('modell-select');
+    if (sel.options.length === 0 && data.modelle.length) {
+        sel.innerHTML = data.modelle.map(m =>
+            `<option value="${m.datei}">${m.datei} (${m.groesse_mb} MB)</option>`
+        ).join('');
+    }
+}
+
+async function modellStarten() {
+    const datei = document.getElementById('modell-select').value;
+    if (!datei) return;
+    nachricht('admin-msg', '⏳ Modell wird geladen...', false);
+    const data = await api('POST', '/admin/modell/starten', { datei });
+    nachricht('admin-msg', data.ok ? '✅ ' + data.nachricht : '❌ ' + data.fehler, !data.ok);
+    setTimeout(ladeStatus, 3000);
+}
+
+async function modellStoppen() {
+    const data = await api('POST', '/admin/modell/stoppen');
+    nachricht('admin-msg', data.ok ? '✅ Modell gestoppt' : '❌ Fehler', !data.ok);
+    setTimeout(ladeStatus, 1000);
+}
+
+async function neustart() {
+    if (!confirm('System wirklich neu starten?')) return;
+    const data = await api('POST', '/admin/neustart');
+    nachricht('admin-msg', '🔄 System startet neu...', false);
+}
+
+function abmelden() {
+    token = null;
+    sessionStorage.removeItem('ilija_admin_token');
+    clearInterval(countdownTimer);
+    clearInterval(statusTimer);
+    zeigeLogin();
+}
+
+function nachricht(id, text, fehler) {
+    const el = document.getElementById(id);
+    el.innerHTML = `<div class="msg ${fehler ? 'msg-err' : 'msg-ok'}">${text}</div>`;
+    setTimeout(() => { el.innerHTML = ''; }, 5000);
+}
+
+// Start
+async function init() {
+    if (token) {
+        // Token aus sessionStorage testen
+        const data = await api('GET', '/admin/status').catch(() => null);
+        if (data && data.ok) {
+            sessionEnde = Date.now() + 15 * 60 * 1000;
+            zeigeAdmin();
+            return;
+        }
+        token = null;
+        sessionStorage.removeItem('ilija_admin_token');
+    }
+    zeigeLogin();
+}
+
+init();
+</script>
+</body>
+</html>

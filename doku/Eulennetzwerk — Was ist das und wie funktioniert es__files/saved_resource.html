@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<!-- saved from url=(0253)https://36d94ce5-e08e-468d-96b8-4f15b87198a8.frame.claudeusercontent.com/_f/1785339266-c8e2/?__frame_t=GQ2rTukxtDAs-a1hnB6hu-wx.ceaf0411-62a6-4c57-b79d-c9156576ed43.57dd71bf-a2e4-48f4-8daa-5ca688f3c9f9.1785609968&__frame_v=manifest.ec369d2e020e53f6.json -->
+<html data-theme="dark" style="color-scheme: dark;"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><!-- frame-runtime --><!--<base href="/_f/1785339266-c8e2/">--><base href="."><script>window.__FRAME_PREAMBLE={"capabilities":{"downloads":"downloads.BABDwU1K.js","mcp":"mcp.hoz5jxDa.js","permissions":"permissions.ByA9Fd8x.js","self":"self.D3u1zjZe.js","user":"user.Cp1-RnjB.js"},"transforms":"_transforms.DYk1Ltlh.js","comments":"_comments.DiwQajF_.js","translate":"_translate.C5leZL2A.js"}</script><script>(function(){"use strict";const Ee="modulepreload",we=function(e){return"/"+e},Se={},ee=function(t,n,l){let i=Promise.resolve();function s(f){const c=new Event("vite:preloadError",{cancelable:!0});if(c.payload=f,window.dispatchEvent(c),!c.defaultPrevented)throw f}return i.then(f=>{for(const c of f||[])c.status==="rejected"&&s(c.reason);return t().catch(s)})},te=["light","dark","system"];function ne(e){if(e===null||typeof e!="object")return!1;const t=e.__frame_init;return t!==null&&typeof t=="object"}function W(e){return e!==null&&typeof e=="object"&&e.__frame_size_poke===!0}function re(e){if(e===null||typeof e!="object")return!1;const t=e.__frame_theme;if(t===null||typeof t!="object")return!1;const n=t.theme;return typeof n=="string"&&te.includes(n)}function se(e){try{typeof reportError=="function"?reportError(e):setTimeout(()=>{throw e},0)}catch{}}const oe=Object.freeze(Object.assign(Object.create(null),{user:Object.freeze(Object.assign(Object.create(null),{id:null,isOwner:!1,canEdit:!1,name:null,avatarUrl:null,email:null}))}));function Y(e){if(window===top||e.type==="auxclick"&&e.button!==1)return;const t=e.composedPath?e.composedPath():[e.target];let n=null;for(let f=0;f<t.length;f++){const c=t[f];if(c&&c.matches&&c.matches("a[href],area[href]")){n=c;break}}if(!n&&e.target&&e.target.closest&&(n=e.target.closest("a[href],area[href]")),!n)return;const l=n.getAttribute("href");if(!l)return;let i,s;try{i=new URL(l,document.baseURI),s=new URL(document.baseURI).origin}catch{return}(i.protocol==="http:"||i.protocol==="https:")&&i.origin!==s&&(e.preventDefault(),parent.postMessage({__frame_nav:!0,url:i.href},"*"))}const K={};function D(e){if(window===top)return;const t=Date.now();t-(K[e]||0)<500||(K[e]=t,parent.postMessage({__frame_engaged:!0,kind:e},"*"))}const ie=2e3,x=["wheel","touchstart","touchmove","keydown","pointerdown"];let J=0;function ae(e){e.isTrusted&&(J=Date.now())}function ce(){addEventListener("click",Y,!0),addEventListener("auxclick",Y,!0)}function le(){for(let e=0;e<x.length;e++)addEventListener(x[e],ae,{capture:!0,passive:!0});addEventListener("scroll",e=>{e.isTrusted&&Date.now()-J<ie&&D("scroll")},{capture:!0,passive:!0}),addEventListener("pointermove",e=>{e.isTrusted&&D("pointer")},{capture:!0,passive:!0}),addEventListener("click",e=>{e.isTrusted&&D("click")},{capture:!0,passive:!0})}const I="__frame_scroll",ue=150,fe=310,de=160,me=3e4;function pe(){let e=0,t=!1,n=!1,l=!1,i=0;const s=a=>{try{sessionStorage.setItem(I,JSON.stringify({y:a}))}catch{}},f=()=>{if(t){t=!1;return}n=!0,clearTimeout(e),e=setTimeout(()=>s(scrollY),ue)};try{addEventListener("scroll",f,{passive:!0}),addEventListener("pagehide",()=>{clearTimeout(e),s(scrollY)})}catch{}const c=()=>{let a;try{a=sessionStorage.getItem(I)}catch{return null}if(a===null)return null;let _;try{_=JSON.parse(a)}catch{_=null}const m=_?.y;if(!(typeof m=="number"&&Number.isFinite(m)&&m>=0)){try{sessionStorage.removeItem(I)}catch{}return null}return m};let g=!1;const p=a=>{try{const _=scrollY;scrollTo({top:a,left:0,behavior:"instant"}),i=a,l=!0,s(a);const m=scrollY;m!==_&&(t=!0),m!==a&&!g&&(g=!0,addEventListener("load",()=>{try{if(scrollY===m){const y=c();p(y!==null?y:i)}}catch{}},{once:!0}))}catch{}},o=()=>{try{return!!location.hash}catch{return!0}};let u=!1;const d=()=>{try{if(u||innerWidth>fe||innerHeight>de)return;u=!0;const a=Date.now(),_=()=>{try{removeEventListener("resize",_)}catch{}if(Date.now()-a>me||n||o())return;const m=c();p(m!==null?m:i)};addEventListener("resize",_)}catch{}};let h=!1,b=!1;return{restore(){if(h||(h=!0,o()))return;const a=c();a!==null&&(p(a),d())},promoted(){if(b||(b=!0,o()))return;const a=c();a!==null?(p(a),d()):l&&p(i)}}}function he(e,t,n){const l=[...t.values()].filter(i=>i.targets.some(s=>s.startsWith(e+".")));return{wrap(i,s){const f=`${e}.${i}`,c=l.filter(g=>g.targets.includes(f));return c.length===0?(...g)=>{try{return s(...g)}catch(p){return Promise.reject(p)}}:(...g)=>{let p=g;for(const u of c){const d=u.module.parameters;if(d)try{p=d(p)}catch{return Promise.reject({code:"transform_error",id:u.id,scope:e,message:"parameters transform failed"})}}let o;try{o=s(...p)}catch(u){o=Promise.reject(u)}return o.then(u=>{for(let d=c.length-1;d>=0;d--){const h=c[d],b=h.module.returns;if(b)try{u=b(u)}catch{return n({id:h.id,scope:e,leg:"returns"}),u}}return u},u=>{for(let d=c.length-1;d>=0;d--){const h=c[d],b=h.module.throws;if(b)try{u=b(u)}catch{return n({id:h.id,scope:e,leg:"throws"}),Promise.reject(u)}}return Promise.reject(u)})}}}}function ge(e,t,n,l=()=>{}){const i=new Set(e.changes??[]),s=new Map;for(const f of i){const c=t[f];c&&s.set(f,c)}return{contract:e.contract,changes:i,flags:new Set(e.flags??[]),capabilities:e.capabilities??{},capBudgets:e.capBudgets??{},transforms:s,shellOrigin:n.shellOrigin,mount:n.mount,pipe:f=>he(f,s,l)}}(function(){const e=Object.defineProperty,t=globalThis,n=["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCIceCandidate","RTCSessionDescription","RTCRtpSender","RTCRtpReceiver"];let l=0;for(let i=0;i<n.length;i++){const s=n[i];try{e(t,s,{value:void 0,writable:!1,configurable:!1})}catch{try{delete t[s]}catch{}try{e(t,s,{value:void 0,writable:!1,configurable:!0})}catch{}}typeof t[s]=="function"&&l++}if(l&&window!==top)try{parent.postMessage({__frame_rtc_lockdown_failed:l},"*")}catch{}})();const _e=1e4,ye=Object.freeze([...window.__FRAME_PREAMBLE?.origins??["https://claude.ai","https://preview.claude.ai"]]);function G(e){for(const t of ye)if(t.endsWith(":*"))try{const n=new URL(e);if(`${n.protocol}//${n.hostname}:*`===t)return!0}catch{}else if(e===t)return!0;return!1}const R=Object.freeze({...window.__FRAME_PREAMBLE?.capabilities}),U=window.__FRAME_PREAMBLE?.transforms,z=window.__FRAME_PREAMBLE?.comments,$=window.__FRAME_PREAMBLE?.translate,T=/^[\w.-]+\.js$/,be=/^[a-z][a-z0-9_-]{0,63}$/;let V=null,j=null;function q(e,t,n){try{Object.defineProperty(e,t,{value:n,writable:!1,configurable:!1,enumerable:!0})}catch{try{Object.defineProperty(e,t,{value:n,writable:!1,configurable:!0,enumerable:!0})}catch{}}}let B=!1;function X(e){const t=document.documentElement;e==="light"||e==="dark"?(t.dataset.theme=e,t.style.colorScheme=e,B=!0):B&&(delete t.dataset.theme,t.style.colorScheme="",B=!1)}const A=Object.assign(Object.create(null),{mcp:Object.assign(Object.create(null),{watchTool:{handlerArg:3}})}),M=new Map;function Q(e,t){const n=M.get(e);if(!n)return;const l=Object.assign(Object.create(null),t);Object.assign(n.impl,l),n.impl.__settled=()=>Promise.reject({code:"capability_removed",message:`${e}: method not in this runtime`});const i=n.queue;n.queue=[];for(const s of i){const f=l[s.method];if(f)if(A[e]?.[s.method])try{s.resolve(f(...s.args))}catch{k(s,A[e][s.method].handlerArg,{code:"transform_error",message:`${e}.${s.method} rejected its arguments`})}else f(...s.args).then(s.resolve,s.reject);else{const c={code:"capability_removed",message:`${e}.${s.method} is not in this runtime`},g=A[e]?.[s.method];if(g){k(s,g.handlerArg,c);continue}s.reject(c)}}}function ve(e,t){const n=M.get(e);if(!n)return;n.impl.__settled=()=>Promise.reject(t);const l=n.queue;n.queue=[];for(const i of l){const s=A[e]?.[i.method];if(s){k(i,s.handlerArg,t);continue}i.reject(t)}}function N(e,t){const n=oe[e];if(!n){ve(e,t);return}Q(e,Object.fromEntries(Object.entries(n).map(([l,i])=>[l,()=>Promise.resolve(i)])))}function k(e,t,n){if(e.syncState?.dead)return;const l=e.args[t];typeof l=="function"&&queueMicrotask(()=>{if(!e.syncState?.dead)try{l({type:"error",error:n})}catch(i){se(i)}})}const F=Object.getOwnPropertyDescriptor(window,"claude");if(window!==top&&!(F&&F.writable===!1)){ce(),le();let e=null;try{e=pe()}catch{}const t=F?.value??{};q(window,"claude",t);const n=o=>{const u={impl:Object.create(null),queue:[]};M.set(o,u);const d=u.impl,h=new Proxy(d,{get:(b,a)=>{if(typeof a!="string"||a==="then"||a==="toJSON"||a==="valueOf")return;if(a==="toString")return Object.prototype.toString;const _=A[o]?.[a];return _?(...m)=>{if(typeof m[_.handlerArg]!="function")throw new TypeError(`${o}.${a} requires a handler function`);const y=d[a];if(y)return y(...m);if(d.__settled){const v={dead:!1},P={args:[...m],syncState:v};return d.__settled().catch(C=>k(P,_.handlerArg,C)),()=>{v.dead=!0}}let E=null;const S={dead:!1};return u.queue.push({method:a,args:m,resolve:v=>{E=typeof v=="function"?v:null,S.dead&&E?.()},reject:()=>{},syncState:S}),()=>{S.dead=!0,E?.()}}:(...m)=>{const y=d[a]??d.__settled;return y?y(...m):new Promise((E,S)=>{u.queue.push({method:a,args:m,resolve:E,reject:S})})}},set:()=>!1});q(t,o,h)};for(const o of Object.keys(R)){if(t[o]!==void 0){q(t,o,t[o]);continue}n(o)}let l=null,i=null,s=0;const f=o=>{o.source!==parent||!G(o.origin)||ne(o.data)&&(l=o.data.__frame_init,j=o.origin,removeEventListener("message",f),clearTimeout(s),i?.())};addEventListener("message",f),parent.postMessage({__frame_connect:!0},"*");const c=new Promise(o=>{i=o,s=setTimeout(()=>{removeEventListener("message",f),o()},_e)}),g=document.readyState==="loading"?new Promise(o=>document.addEventListener("DOMContentLoaded",()=>o(),{once:!0})):Promise.resolve();g.then(()=>{try{e?.restore()}catch{}});const p=o=>{if(!(o.source!==parent||!G(o.origin))&&W(o.data)){removeEventListener("message",p);try{e?.promoted()}catch{}}};addEventListener("message",p),c.then(async()=>{if(!l||!j){for(const r of M.keys())N(r,{code:"not_granted",message:"frame initialization did not arrive - capability unavailable"});return}X(l.theme);const o=j;let u=!1,d=!1;addEventListener("message",r=>{if(r.source!==parent||r.origin!==o)return;re(r.data)&&X(r.data.__frame_theme.theme);const w=r.data?.__fc_mode;w&&typeof w=="object"&&!u&&z&&T.test(z)&&(u=!0,h(z).then(H=>H.install?.(o,w.on===!0)).catch(()=>{}));const O=r.data?.__ft_cmd;O&&typeof O=="object"&&!d&&$&&T.test($)&&(d=!0,h($).then(H=>H.install?.(o,O)).catch(()=>{}))});const h=r=>ee(()=>import("/_runtime/"+r),void 0),b=Object.keys(l.capabilities??{});for(const r of b)Object.hasOwn(R,r)||be.test(r)&&t[r]===void 0&&(n(r),N(r,{code:"capability_disabled",message:"capability not in this runtime generation"}));const a=b.filter(r=>Object.hasOwn(R,r)).map(r=>[r,R[r]]).filter(r=>typeof r[1]=="string"&&T.test(r[1])),[_,...m]=await Promise.allSettled([U&&T.test(U)?h(U):Promise.resolve({}),...a.map(([,r])=>h(r))]),y=j;V=ge(l,_.status==="fulfilled"&&_.value?.TRANSFORMS||{},{shellOrigin:y,mount:Q},r=>parent.postMessage({__frame_cap_telemetry:r},y));const E=r=>parent.postMessage({__frame_cap_telemetry:{kind:"cap-load-error",cap:r}},y),S=V;m.forEach((r,w)=>{const O=a[w][0];if(r.status!=="fulfilled"){E(O);return}try{r.value?.install?.(S)}catch{E(O)}});for(const[r,w]of M)if(!(w.queue.length===0&&Object.keys(w.impl).length>0)){if(b.includes(r)){N(r,{code:"capability_disabled",message:"capability not available in this session"});continue}N(r,{code:"not_granted",message:"capability not available in this session"})}await g,parent.postMessage({__frame_ready:!0},j);let v=-1,P=0;const C=()=>{P=0;const r=Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0);r!==v&&(v=r,parent.postMessage({__frame_size:!0,h:r},y))},L=()=>{P||(P=setTimeout(C,200))},Z=new ResizeObserver(L);Z.observe(document.documentElement),document.body&&Z.observe(document.body),document.addEventListener("load",L,!0),document.fonts?.ready.then(L,()=>{}),addEventListener("beforeprint",()=>{v=-1,C()}),L(),addEventListener("message",r=>{if(!(r.source!==parent||r.origin!==y)&&W(r.data)){try{e?.promoted()}catch{}v=-1,L()}})})}})();</script><!-- /frame-runtime --><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style></head><body inmaintabuse="1">
+<title>Eulennetzwerk — Was ist das und wie funktioniert es?</title>
+<style>
+  :root {
+    --bg:       #1a1a2e;
+    --surface:  #22223a;
+    --border:   #333355;
+    --accent:   #c68a42;
+    --accent2:  #d4a86a;
+    --text:     #ece4d3;
+    --muted:    #7777aa;
+    --ok:       #5cba7a;
+    --code-bg:  #111128;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg:      #f5f0e8;
+      --surface: #ffffff;
+      --border:  #d8cfc0;
+      --accent:  #a06820;
+      --accent2: #b87830;
+      --text:    #1a1a2e;
+      --muted:   #666688;
+      --ok:      #3a8a55;
+      --code-bg: #eee8dc;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#1a1a2e;--surface:#22223a;--border:#333355;--accent:#c68a42;
+    --accent2:#d4a86a;--text:#ece4d3;--muted:#7777aa;--ok:#5cba7a;--code-bg:#111128;
+  }
+  :root[data-theme="light"] {
+    --bg:#f5f0e8;--surface:#ffffff;--border:#d8cfc0;--accent:#a06820;
+    --accent2:#b87830;--text:#1a1a2e;--muted:#666688;--ok:#3a8a55;--code-bg:#eee8dc;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.75;
+    padding: 48px 24px 80px;
+  }
+
+  .page { max-width: 720px; margin: 0 auto; }
+
+  /* ── Hero ── */
+  .hero {
+    text-align: center;
+    padding-bottom: 48px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  .hero-owl { font-size: 64px; line-height: 1; margin-bottom: 16px; }
+  .hero h1 {
+    font-size: clamp(28px, 6vw, 42px);
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    text-wrap: balance;
+    margin-bottom: 12px;
+  }
+  .hero-sub {
+    font-size: 18px;
+    color: var(--muted);
+    max-width: 540px;
+    margin: 0 auto 24px;
+    text-wrap: balance;
+  }
+  .badges {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .badge {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 5px 14px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .badge.ok { border-color: var(--ok); color: var(--ok); }
+
+  /* ── Section ── */
+  section { margin-bottom: 52px; }
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2 .ico { font-size: 20px; }
+  p { color: var(--text); margin-bottom: 14px; }
+  p:last-child { margin-bottom: 0; }
+  strong { color: var(--text); }
+
+  /* ── Mesh Diagram ── */
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin: 24px 0;
+    overflow-x: auto;
+  }
+  .diagram-wrap svg { display: block; margin: 0 auto; max-width: 100%; }
+
+  /* ── Cards ── */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 16px;
+  }
+  .card-icon { font-size: 24px; margin-bottom: 8px; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .card-body { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Table ── */
+  .tbl-wrap { overflow-x: auto; margin: 20px 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { color: var(--accent); font-family: monospace; font-size: 13px; white-space: nowrap; }
+  td:last-child { color: var(--muted); }
+
+  /* ── Steps ── */
+  .steps { margin: 20px 0; display: flex; flex-direction: column; gap: 0; }
+  .step {
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    gap: 16px;
+    align-items: start;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .step:last-child { border-bottom: none; }
+  .step-num {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    color: #1a1a2e;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .step-title { font-weight: 700; color: var(--text); margin-bottom: 4px; font-size: 15px; }
+  .step-body { font-size: 14px; color: var(--muted); line-height: 1.6; }
+  code {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: monospace;
+    font-size: 13px;
+    color: var(--accent2);
+  }
+
+  /* ── Quote ── */
+  .quote {
+    border-left: 3px solid var(--accent);
+    padding: 12px 20px;
+    margin: 24px 0;
+    background: var(--surface);
+    border-radius: 0 10px 10px 0;
+    font-size: 15px;
+    color: var(--text);
+    font-style: italic;
+  }
+
+  /* ── Proven badge ── */
+  .proven {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(92,186,122,0.12);
+    border: 1px solid var(--ok);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    color: var(--ok);
+    margin-top: 12px;
+  }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
+</style>
+
+<div class="page">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-owl">🦉</div>
+    <h1>Das Eulennetzwerk</h1>
+    <p class="hero-sub">
+      Ein dezentrales Kommunikationsnetz das ohne Internet auskommt —
+      für den Fall dass normale Infrastruktur ausfällt.
+    </p>
+    <div class="badges">
+      <span class="badge ok">✓ Kein Internet nötig</span>
+      <span class="badge ok">✓ Kein zentraler Server</span>
+      <span class="badge ok">✓ KI offline</span>
+      <span class="badge ok">✓ Wikipedia offline</span>
+      <span class="badge">Open Source · AGPL-3.0</span>
+    </div>
+  </div>
+
+  <!-- Was ist es -->
+  <section>
+    <h2><span class="ico">💡</span> Was ist das Eulennetzwerk?</h2>
+    <p>
+      Das Eulennetzwerk (kurz <strong>OWLP</strong>) ist ein Peer-to-Peer-Mesh-Netz
+      für zivile Krisenkommunikation. Menschen verbinden ihre Laptops, PCs und
+      Smartphones direkt miteinander — über WLAN, ohne Mobilfunk, ohne Cloud,
+      ohne Telekommunikationsanbieter.
+    </p>
+    <p>
+      Wenn Mobilfunknetze überlastet oder abgeschaltet sind, wenn Strom ausfällt
+      oder Infrastruktur zerstört wird — das Eulennetzwerk funktioniert trotzdem,
+      solange mindestens zwei Geräte in Reichweite sind.
+    </p>
+    <div class="quote">
+      Das Netz lebt auf den Geräten der Menschen die es nutzen — und nirgendwo sonst.
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-icon">💬</div>
+        <div class="card-title">Gruppen-Chat</div>
+        <div class="card-body">Verschlüsselt, lokal, ohne Server. Alle im gleichen WLAN sehen dieselben Nachrichten.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🤖</div>
+        <div class="card-title">KI offline</div>
+        <div class="card-body">Llama, Phi, Mistral — läuft direkt auf dem Gerät. Keine API, kein Account, keine Cloud.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📚</div>
+        <div class="card-title">Wikipedia offline</div>
+        <div class="card-body">Die gesamte deutsche Wikipedia als lokales Archiv. Auch Medizin-Wiki separat verfügbar.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔗</div>
+        <div class="card-title">Federation</div>
+        <div class="card-body">Mehrere OWLP-Netze können sich über Internet oder andere Wege zu einem größeren Netz verbinden.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wie funktioniert es -->
+  <section>
+    <h2><span class="ico">⚙️</span> Wie funktioniert es technisch?</h2>
+    <p>
+      Das System besteht aus zwei Schichten: einer <strong>Signaling-Schicht</strong>
+      die Geräte initial zusammenbringt, und einer <strong>Peer-to-Peer-Schicht</strong>
+      über die dann alle Daten direkt fließen.
+    </p>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 620 300" width="620" height="300" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#c68a42" opacity="0.7"></path>
+          </marker>
+          <marker id="arr2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#5cba7a" opacity="0.6"></path>
+          </marker>
+        </defs>
+
+        <!-- Signaling Server (klein, oben rechts) -->
+        <rect x="460" y="20" width="140" height="52" rx="10" fill="none" stroke="#333355" stroke-width="1.5" stroke-dasharray="5,4"></rect>
+        <text x="530" y="42" text-anchor="middle" font-size="11" fill="#7777aa">Signaling Server</text>
+        <text x="530" y="57" text-anchor="middle" font-size="10" fill="#555577">(lokal, temporär)</text>
+
+        <!-- Geraete -->
+        <!-- A -->
+        <rect x="30" y="110" width="120" height="68" rx="12" fill="#22223a" stroke="#c68a42" stroke-width="2"></rect>
+        <text x="90" y="138" text-anchor="middle" font-size="22">💻</text>
+        <text x="90" y="158" text-anchor="middle" font-size="12" fill="#ece4d3" font-weight="600">Laptop A</text>
+        <text x="90" y="172" text-anchor="middle" font-size="10" fill="#7777aa">Knoten + Server</text>
+
+        <!-- B -->
+        <rect x="240" y="60" width="120" height="68" rx="12" fill="#22223a" stroke="#c68a42" stroke-width="2"></rect>
+        <text x="300" y="88" text-anchor="middle" font-size="22">📱</text>
+        <text x="300" y="108" text-anchor="middle" font-size="12" fill="#ece4d3" font-weight="600">Handy B</text>
+        <text x="300" y="122" text-anchor="middle" font-size="10" fill="#7777aa">Teilnehmer</text>
+
+        <!-- C -->
+        <rect x="240" y="180" width="120" height="68" rx="12" fill="#22223a" stroke="#c68a42" stroke-width="2"></rect>
+        <text x="300" y="208" text-anchor="middle" font-size="22">💻</text>
+        <text x="300" y="228" text-anchor="middle" font-size="12" fill="#ece4d3" font-weight="600">Laptop C</text>
+        <text x="300" y="242" text-anchor="middle" font-size="10" fill="#7777aa">Teilnehmer</text>
+
+        <!-- D -->
+        <rect x="450" y="130" width="120" height="68" rx="12" fill="#22223a" stroke="#333355" stroke-width="1.5" stroke-dasharray="4,3"></rect>
+        <text x="510" y="158" text-anchor="middle" font-size="22">📡</text>
+        <text x="510" y="178" text-anchor="middle" font-size="12" fill="#7777aa">Anderes Netz</text>
+        <text x="510" y="192" text-anchor="middle" font-size="10" fill="#555577">(Federation)</text>
+
+        <!-- P2P Verbindungen (grün) -->
+        <line x1="150" y1="144" x2="240" y2="100" stroke="#5cba7a" stroke-width="2" opacity="0.7" marker-end="url(#arr2)"></line>
+        <line x1="240" y1="100" x2="150" y2="144" stroke="#5cba7a" stroke-width="2" opacity="0.7" marker-end="url(#arr2)"></line>
+
+        <line x1="150" y1="158" x2="240" y2="208" stroke="#5cba7a" stroke-width="2" opacity="0.7" marker-end="url(#arr2)"></line>
+        <line x1="240" y1="208" x2="150" y2="158" stroke="#5cba7a" stroke-width="2" opacity="0.7" marker-end="url(#arr2)"></line>
+
+        <line x1="360" y1="100" x2="360" y2="180" stroke="#5cba7a" stroke-width="2" opacity="0.7" marker-end="url(#arr2)"></line>
+        <line x1="360" y1="180" x2="360" y2="100" stroke="#5cba7a" stroke-width="2" opacity="0.7" marker-end="url(#arr2)"></line>
+
+        <!-- Signaling Pfeile (amber, gestrichelt) -->
+        <line x1="150" y1="120" x2="460" y2="55" stroke="#c68a42" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.5" marker-end="url(#arr)"></line>
+        <line x1="360" y1="75" x2="462" y2="50" stroke="#c68a42" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.5" marker-end="url(#arr)"></line>
+
+        <!-- Federation Pfeil -->
+        <line x1="360" y1="165" x2="450" y2="165" stroke="#7777aa" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.6" marker-end="url(#arr)"></line>
+
+        <!-- Legende -->
+        <line x1="30" y1="270" x2="60" y2="270" stroke="#5cba7a" stroke-width="2"></line>
+        <text x="66" y="274" font-size="11" fill="#5cba7a">WebRTC (direkt, verschlüsselt)</text>
+        <line x1="230" y1="270" x2="260" y2="270" stroke="#c68a42" stroke-width="1.5" stroke-dasharray="5,3"></line>
+        <text x="266" y="274" font-size="11" fill="#c68a42">Signaling (nur zum Start)</text>
+        <line x1="430" y1="270" x2="460" y2="270" stroke="#7777aa" stroke-width="1.5" stroke-dasharray="5,3"></line>
+        <text x="466" y="274" font-size="11" fill="#7777aa">Federation</text>
+      </svg>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div>
+          <div class="step-title">UDP-Discovery</div>
+          <div class="step-body">Geräte im gleichen WLAN finden sich automatisch per Broadcast — kein manuelles Eintippen von IP-Adressen. Der Signaling Server lauscht auf Port 42424.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div>
+          <div class="step-title">WebRTC-Handshake</div>
+          <div class="step-body">Über den lokalen Signaling Server tauschen Geräte einmalig ihre Verbindungsdaten aus (SDP-Offer/Answer, ICE-Kandidaten). Danach ist der Server nicht mehr nötig.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div>
+          <div class="step-title">Direkte P2P-Verbindung</div>
+          <div class="step-body">Alle Nachrichten fließen direkt Gerät zu Gerät — mit ECDH-P256 + AES-256-GCM verschlüsselt. Der Server sieht nur Chiffretext.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div>
+          <div class="step-title">Mesh-Ausbreitung</div>
+          <div class="step-body">Jeder neue Knoten verbindet sich mit allen bekannten Peers. Fällt ein Gerät aus, finden die anderen automatisch neue Wege. Das Netz heilt sich selbst.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="proven">
+      ✓ Live bewiesen: lokales Netz und innobytix-it.de haben Chat-Nachrichten ausgetauscht, 3 gemeinsame Peers auf beiden Seiten sichtbar.
+    </div>
+  </section>
+
+  <hr>
+
+  <!-- Komponenten -->
+  <section>
+    <h2><span class="ico">🗂️</span> Die Komponenten</h2>
+    <p>Das Projekt teilt sich in drei Schichten: <strong>Einrichtung</strong>, <strong>Server</strong> und <strong>Frontend</strong>.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Datei</th><th>Schicht</th><th>Was sie tut</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>SETUP.py</td><td>Einrichtung</td><td>Tkinter-GUI: Hardware erkennen, KI-Modell + Wikipedia herunterladen, Admin-Passwort setzen, Router oder Hotspot wählen</td></tr>
+          <tr><td>signaling_server.py</td><td>Server</td><td>Lokaler Signaling-Server in Python — alle WebRTC-Aktionen, UDP-Discovery, ZIP-Download-Endpoint</td></tr>
+          <tr><td>signaling_server.go</td><td>Server</td><td>Identische Funktion in Go — kompiliert zu einzelner Binary, kein Python nötig</td></tr>
+          <tr><td>OWLP_Server.exe</td><td>Server</td><td>Vorkompilierte Windows-Binary (6,4 MB) — doppelklicken und loslegen</td></tr>
+          <tr><td>owlp_server</td><td>Server</td><td>Vorkompilierte Linux x64-Binary</td></tr>
+          <tr><td>owlp_server_arm</td><td>Server</td><td>Vorkompilierte Linux ARM64-Binary (Raspberry Pi)</td></tr>
+          <tr><td>network.js</td><td>Frontend</td><td>Das Herzstück: WebRTC-Stack, Verschlüsselung, Peer-Discovery, Federation, Relay-Fallback</td></tr>
+          <tr><td>index.html</td><td>Frontend</td><td>Hauptoberfläche: Chat, KI-Assistent, Wikipedia, Einstellungen, Debug-Panel</td></tr>
+          <tr><td>welcome.html</td><td>Frontend</td><td>Einstiegsseite: beitreten oder eigenen Knoten herunterladen</td></tr>
+          <tr><td>hilfe.html</td><td>Frontend</td><td>Router-Anleitung: Fritzbox, Speedport, TP-Link, ASUS, Vodafone, O2</td></tr>
+          <tr><td>hotspot.ps1</td><td>System</td><td>Windows Mobile Hotspot ohne Internet starten — nutzt Ethernet-Adapter als Quelle, funktioniert auf jedem Windows-Gerät</td></tr>
+          <tr><td>starten.bat / starten.sh</td><td>System</td><td>Im ZIP-Download: startet den richtigen Server automatisch (Python → embedded Python → Binary)</td></tr>
+          <tr><td>download.php</td><td>Ionos</td><td>PHP-Equivalent des ZIP-Endpoints — für den öffentlichen Server auf innobytix-it.de</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Verbreitung -->
+  <section>
+    <h2><span class="ico">📦</span> Wie verbreitet es sich?</h2>
+    <p>
+      Das Netz wächst durch <strong>direkte Weitergabe</strong>. Wer einen Knoten betreibt
+      stellt unter <code>http://&lt;seine-IP&gt;:8080/welcome.html</code> eine Seite bereit
+      von der Nachbarn den ZIP-Download starten können — komplett offline.
+    </p>
+    <p>
+      Der ZIP enthält alles was nötig ist: Server-Binary, alle HTML/JS-Dateien,
+      Startskripte für Windows und Linux, die Hotspot-Skripte.
+      Doppelklick auf <code>starten.bat</code> — fertig.
+    </p>
+    <p>
+      Für den Genesis-Stick-Workflow: <code>SETUP.py</code> erkennt automatisch
+      die Hardware, empfiehlt das passende KI-Modell und lädt alles in einem Durchgang herunter.
+      Der Stick kann danach offline an Dutzende weitere Geräte weitergegeben werden.
+    </p>
+  </section>
+
+  <hr>
+
+  <!-- Warum dezentral -->
+  <section>
+    <h2><span class="ico">🏛️</span> Warum kein zentraler Server?</h2>
+    <p>
+      Zentrale Systeme versagen genau dann wenn man sie am meisten braucht.
+      Signal braucht Amazon-Rechenzentren. WhatsApp braucht Meta.
+      Telegram braucht Telegram.
+    </p>
+    <p>
+      Das Eulennetzwerk hat keinen Eigentümer der es abschalten kann,
+      kein Rechenzentrum das bombardiert werden kann,
+      keinen Anbieter der die Lizenz entzieht.
+      Was auf ihm läuft liegt nicht in einer Hand.
+    </p>
+    <div class="quote">
+      Das ist kein Nebenprodukt — es folgt direkt aus den Designprinzipien.
+      Resiliente Infrastruktur für Menschen im Krisenfall und unkontrollierbare
+      Infrastruktur für KI sind dasselbe Ding, aus zwei verschiedenen Blickwinkeln betrachtet.
+    </div>
+  </section>
+
+  <!-- Meshtastic / LoRa -->
+  <section>
+    <h2><span class="ico">📡</span> Meshtastic / LoRa — das Rückgrat über Kilometer</h2>
+    <p>
+      WLAN hat eine Reichweite von etwa 100 Metern. Das reicht für ein Gebäude,
+      eine Straße, einen Platz — aber nicht für den nächsten Stadtteil oder das
+      nächste Dorf. Hier kommt <strong>LoRa</strong> ins Spiel.
+    </p>
+    <p>
+      LoRa (<em>Long Range</em>) ist eine Funktechnik die ursprünglich für
+      IoT-Sensoren entwickelt wurde. Im Stadtgebiet sind
+      <strong>1–5 km</strong> typisch, auf freier Fläche oder von einem
+      erhöhten Standort (Dach, Hügel) <strong>10–20 km</strong> realistisch —
+      mit einem Modul das 15–30 Euro kostet und monatelang auf einer Batterie läuft.
+    </p>
+    <p>
+      <strong>Meshtastic</strong> ist eine Open-Source-Firmware die auf diesen
+      Modulen ein Mesh-Netzwerk aufbaut: jeder Knoten leitet Pakete automatisch
+      weiter, ohne zentrale Infrastruktur, ohne Lizenz, ohne Internet.
+    </p>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 640 220" width="640" height="220" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+        <defs>
+          <marker id="larr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#c68a42" opacity="0.8"></path>
+          </marker>
+          <marker id="larr2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#7777aa" opacity="0.8"></path>
+          </marker>
+        </defs>
+
+        <!-- Gruppe A: OWLP WiFi links -->
+        <rect x="10" y="60" width="130" height="100" rx="12" fill="#22223a" stroke="#333355" stroke-width="1.5"></rect>
+        <text x="75" y="85" text-anchor="middle" font-size="10" fill="#7777aa">OWLP-Netz A</text>
+        <text x="75" y="100" text-anchor="middle" font-size="18">💻📱💻</text>
+        <text x="75" y="118" text-anchor="middle" font-size="9" fill="#5cba7a">WiFi-Mesh ~100m</text>
+        <!-- LoRa Bruecke A -->
+        <rect x="30" y="130" width="90" height="22" rx="6" fill="#1a1a2e" stroke="#c68a42" stroke-width="1.5"></rect>
+        <text x="75" y="145" text-anchor="middle" font-size="10" fill="#c68a42">📡 LoRa-Node</text>
+
+        <!-- LoRa Verbindung (lange Strecke) -->
+        <line x1="120" y1="141" x2="260" y2="141" stroke="#c68a42" stroke-width="2" stroke-dasharray="8,5" marker-end="url(#larr)"></line>
+        <line x1="260" y1="141" x2="120" y2="141" stroke="#c68a42" stroke-width="2" stroke-dasharray="8,5" marker-end="url(#larr)"></line>
+        <text x="190" y="130" text-anchor="middle" font-size="10" fill="#c68a42">1–20 km</text>
+        <text x="190" y="158" text-anchor="middle" font-size="9" fill="#7777aa">868 MHz · lizenzfrei</text>
+
+        <!-- Zwischenknoten -->
+        <rect x="255" y="125" width="90" height="32" rx="6" fill="#1a1a2e" stroke="#c68a42" stroke-width="1.5"></rect>
+        <text x="300" y="138" text-anchor="middle" font-size="10" fill="#c68a42">📡 Relais</text>
+        <text x="300" y="150" text-anchor="middle" font-size="9" fill="#7777aa">Dachantenne</text>
+
+        <line x1="345" y1="141" x2="480" y2="141" stroke="#c68a42" stroke-width="2" stroke-dasharray="8,5" marker-end="url(#larr)"></line>
+        <line x1="480" y1="141" x2="345" y2="141" stroke="#c68a42" stroke-width="2" stroke-dasharray="8,5" marker-end="url(#larr)"></line>
+        <text x="413" y="130" text-anchor="middle" font-size="10" fill="#c68a42">1–20 km</text>
+
+        <!-- Gruppe B: OWLP WiFi rechts -->
+        <rect x="490" y="60" width="130" height="100" rx="12" fill="#22223a" stroke="#333355" stroke-width="1.5"></rect>
+        <text x="555" y="85" text-anchor="middle" font-size="10" fill="#7777aa">OWLP-Netz B</text>
+        <text x="555" y="100" text-anchor="middle" font-size="18">💻📱💻</text>
+        <text x="555" y="118" text-anchor="middle" font-size="9" fill="#5cba7a">WiFi-Mesh ~100m</text>
+        <rect x="510" y="130" width="90" height="22" rx="6" fill="#1a1a2e" stroke="#c68a42" stroke-width="1.5"></rect>
+        <text x="555" y="145" text-anchor="middle" font-size="10" fill="#c68a42">📡 LoRa-Node</text>
+
+        <!-- Brücke Beschriftung -->
+        <text x="320" y="195" text-anchor="middle" font-size="11" fill="#7777aa">OWLP-Nachrichten werden in LoRa-Pakete übersetzt und über Funk weitergeleitet</text>
+      </svg>
+    </div>
+
+    <p>
+      Die <strong>OWLP-LoRa-Brücke</strong> verbindet beide Welten: Ein kleines
+      Programm auf dem OWLP-Knoten übersetzt Nachrichten in das Meshtastic-Format
+      und schickt sie per USB oder Bluetooth an das LoRa-Modul. Auf der anderen
+      Seite macht ein zweiter Knoten dasselbe in umgekehrter Richtung.
+    </p>
+
+    <div class="cards" style="margin-top:20px">
+      <div class="card">
+        <div class="card-icon">🏘️</div>
+        <div class="card-title">Dorf zu Dorf</div>
+        <div class="card-body">Zwei Gemeinden 5 km voneinander entfernt kommunizieren ohne jede Infrastruktur — ein LoRa-Modul pro Seite reicht.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🏙️</div>
+        <div class="card-title">Städtisches Netz</div>
+        <div class="card-body">Jeder Dachknoten verlängert die Reichweite um 2–5 km. Zehn Relais überbrücken eine ganze Stadt.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">⛰️</div>
+        <div class="card-title">Bergrettung</div>
+        <div class="card-body">Von einem Berggipfel oder Hochplateau aus sind 15–30 km Reichweite realistisch. Koordination ohne Satellitentelefon.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔋</div>
+        <div class="card-title">Monatelang autonom</div>
+        <div class="card-body">LoRa-Module laufen mit einem kleinen Solarpanel und Akku dauerhaft. Kein Stromanschluss nötig.</div>
+      </div>
+    </div>
+
+    <p style="margin-top:20px">
+      <strong>Einschränkung:</strong> LoRa überträgt nur kleine Datenmengen
+      (ca. 0,3–5 kBit/s). Text-Nachrichten, Koordinaten und kurze Statusmeldungen
+      funktionieren problemlos — Sprache, Bilder oder Video gehen nicht über LoRa.
+      Für diese Inhalte bleibt WiFi die primäre Schicht; LoRa ist die
+      <em>Brücke zwischen den WiFi-Inseln</em>.
+    </p>
+  </section>
+
+  <hr>
+
+  <!-- Zukunft -->
+  <section>
+    <h2><span class="ico">🔭</span> Weitere geplante Transportwege</h2>
+    <div class="cards">
+      <div class="card">
+        <div class="card-icon">🛰️</div>
+        <div class="card-title">Starlink-Brücke</div>
+        <div class="card-body">TURN-Server für CGNAT-Traversal — damit OWLP-Netze über Starlink-Verbindungen federieren können, auch ohne feste IP.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📻</div>
+        <div class="card-title">Amateurfunk</div>
+        <div class="card-body">Digitale Übertragung von OWLP-Paketen über Kurzwelle (z. B. Winlink) — für interkontinentale Distanzen.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">💡</div>
+        <div class="card-title">Lichtsignale</div>
+        <div class="card-body">Übertragung via Morse-Licht — jede Kamera und jede Taschenlampe wird zum Netzwerkadapter.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🌐</div>
+        <div class="card-title">Richtfunk + Erdkabel</div>
+        <div class="card-body">Reaktivierte Infrastruktur als weitere Transportschicht. Das Netz kennt keine festen Übertragungswege.</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="chrome-extension://lhannfkhjdhmibllojbbdjdbpegidojj/js/content/sm.js" data-pname="recorder-screenshot-v3" data-asset-path="chrome-extension://lhannfkhjdhmibllojbbdjdbpegidojj/"></script></body></html>

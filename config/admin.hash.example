@@ -1,0 +1,10 @@
+﻿# admin.hash.example
+#
+# Erzeugt vom Setup-Skript (05-genesis-stick/setup.py) beim ersten Start.
+# Format: JSON mit PBKDF2-HMAC-SHA256, 200000 Runden, 128-bit Salt,
+# 256-bit Hash. Darf NIE im Repo liegen -- Brute-Force-Angriffe gegen
+# bekannte Hashes sind trotz hoher Rundenzahl denkbar.
+#
+# Beispiel-Format (Wert-Platzhalter, nicht realer Hash):
+#
+# {"typ": "pbkdf2", "runden": 200000, "hash": "<salt-hex>:<hash-hex>"}

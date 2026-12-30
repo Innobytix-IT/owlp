@@ -1,0 +1,54 @@
+# Secrets - niemals ins Repo
+config/admin.hash
+config/ilija.json
+config/*.vor_*
+*.env
+*.secret
+
+# Grosse Modelle und Archive
+*.gguf
+*.zim
+modelle/
+wissen/
+tools/llama-linux-arm64/
+tools/llama-linux-x64/
+tools/llama-win/
+tools/kiwix-linux-arm64/
+tools/kiwix-linux-x64/
+tools/kiwix-win/
+
+# Kompilierte Server-Binaries - gehoeren in GitHub Releases
+OWLP_Server.exe
+owlp_server
+owlp_server_arm
+*.binaer_sicherung_*/
+
+# Build-Artefakte
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+*.so
+*.so.*
+*.dll
+*.dylib
+
+# Lokale IDE-Konfiguration
+.claude/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Backups
+*.bak
+*.bak_*
+HTML-dumps-ohne-doku-Pfad/
+
+# Auth-Token fuer tunnel.php -- niemals ins Repo
+01-ionos-webserver/tunnel_token.php

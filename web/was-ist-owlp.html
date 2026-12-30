@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Was ist das Eulennetzwerk?</title>
+<style>
+  /* Palette wie welcome.html, hilfe.html und index.html —
+     aus owlp-chat-widget.js uebernommen. */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #17150f;
+    color: #ece4d3;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.7;
+    padding: 32px 20px 64px;
+  }
+  .blatt { max-width: 760px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 44px; }
+  .eule { font-size: 64px; line-height: 1; margin-bottom: 10px; }
+  h1 { font-size: 27px; color: #c68a42; font-weight: 700; letter-spacing: 0.2px; }
+  .unterzeile { color: #9c9184; margin-top: 10px; font-size: 15px; }
+
+  .merkmale {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: center; margin-top: 20px;
+  }
+  .merkmal {
+    font-size: 12px; color: #9c9184;
+    border: 1px solid #3a3529; border-radius: 99px; padding: 4px 13px;
+  }
+
+  h2 {
+    font-size: 19px; color: #ece4d3; font-weight: 600;
+    margin: 40px 0 14px; padding-bottom: 8px;
+    border-bottom: 1px solid #3a3529;
+  }
+  h3 { font-size: 15px; color: #c68a42; font-weight: 600; margin: 22px 0 6px; }
+  p  { margin-bottom: 14px; color: #ded4c2; }
+  strong { color: #ece4d3; }
+
+  .karten { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .karte {
+    background: #1f1c16; border: 1px solid #3a3529;
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .karte .kopf { font-weight: 600; color: #ece4d3; margin-bottom: 4px; }
+  .karte p { font-size: 13.5px; color: #9c9184; margin: 0; }
+
+  ol.schritte { list-style: none; counter-reset: s; margin: 6px 0 14px; }
+  ol.schritte li {
+    counter-increment: s; position: relative;
+    padding: 10px 0 10px 44px; border-bottom: 1px solid #2a261e;
+  }
+  ol.schritte li:last-child { border-bottom: none; }
+  ol.schritte li::before {
+    content: counter(s); position: absolute; left: 0; top: 10px;
+    width: 26px; height: 26px; border-radius: 7px;
+    background: #2a261e; border: 1px solid #3a3529; color: #c68a42;
+    display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  }
+  ol.schritte b { color: #ece4d3; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 6px 0 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #2a261e; vertical-align: top; }
+  th { color: #9c9184; font-weight: 600; font-size: 12px;
+       text-transform: uppercase; letter-spacing: 0.6px; }
+  td code { color: #c68a42; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .tabelle-rahmen { overflow-x: auto; }
+
+  .kasten {
+    border: 1px solid #3a3529; border-left: 3px solid #c68a42;
+    background: #1f1c16; border-radius: 0 8px 8px 0;
+    padding: 12px 16px; margin: 16px 0; font-size: 14px;
+  }
+  .kasten.warnung { border-left-color: #c1442a; }
+  .kasten.gut     { border-left-color: #5ba05b; }
+  .kasten b { color: #ece4d3; }
+
+  footer {
+    margin-top: 48px; padding-top: 20px; border-top: 1px solid #3a3529;
+    text-align: center; color: #6e675c; font-size: 12.5px;
+  }
+  footer a { color: #c68a42; text-decoration: none; }
+  a.zurueck {
+    display: inline-block; margin-top: 22px;
+    color: #c68a42; text-decoration: none; font-size: 14px;
+    border: 1px solid #7a5a32; border-radius: 8px; padding: 8px 18px;
+  }
+  a.zurueck:hover { background: #c68a4218; }
+</style>
+</head>
+<body>
+<div class="blatt">
+
+<header>
+  <div class="eule">🦉</div>
+  <h1>Das Eulennetzwerk</h1>
+  <p class="unterzeile">
+    Ein Kommunikationsnetz, das ohne Internet auskommt —<br>
+    für den Fall, dass die gewohnte Infrastruktur ausfällt.
+  </p>
+  <div class="merkmale">
+    <span class="merkmal">kein Internet nötig</span>
+    <span class="merkmal">kein zentraler Server</span>
+    <span class="merkmal">KI offline</span>
+    <span class="merkmal">Wikipedia offline</span>
+    <span class="merkmal">AGPL-3.0</span>
+  </div>
+</header>
+
+<h2>Was ist das?</h2>
+<p>
+  Das Eulennetzwerk — im Code <strong>OWLP</strong> — ist ein Netz, in dem
+  Geräte direkt miteinander sprechen. Laptops, PCs und Handys verbinden sich
+  über WLAN, ohne Mobilfunk, ohne Cloud, ohne Anbieter dazwischen.
+</p>
+<p>
+  Sind Mobilfunknetze überlastet oder abgeschaltet, fällt der Strom aus oder
+  ist Infrastruktur zerstört, funktioniert es trotzdem — solange zwei Geräte
+  in Reichweite sind. <strong>Das Netz lebt auf den Geräten der Menschen, die
+  es benutzen, und nirgendwo sonst.</strong>
+</p>
+
+<div class="karten">
+  <div class="karte">
+    <div class="kopf">💬 Gruppen-Chat</div>
+    <p>Signiert, verschlüsselt, ohne Server. Wer im selben WLAN ist, sieht
+       dieselben Nachrichten.</p>
+  </div>
+  <div class="karte">
+    <div class="kopf">🤖 KI offline</div>
+    <p>Ein Sprachmodell läuft auf dem Gerät selbst. Kein Konto, keine
+       Schnittstelle, keine Cloud.</p>
+  </div>
+  <div class="karte">
+    <div class="kopf">📚 Wikipedia offline</div>
+    <p>Die vollständige deutsche Wikipedia als lokales Archiv, dazu ein
+       eigenes Medizin-Archiv.</p>
+  </div>
+  <div class="karte">
+    <div class="kopf">🆘 Notfall-Merkblatt</div>
+    <p>Fester Text für acht Notlagen. Ohne KI, ohne Archiv — er trägt auch
+       dann noch, wenn alles andere ausfällt.</p>
+  </div>
+  <div class="karte">
+    <div class="kopf">📻 Funkbrücke</div>
+    <p>Anbindung an LoRa-Funkgeräte (Meshtastic) für Reichweiten, die WLAN
+       nicht schafft.</p>
+  </div>
+  <div class="karte">
+    <div class="kopf">🔗 Zusammenschluss</div>
+    <p>Mehrere Eulennetze können sich zu einem größeren verbinden — über
+       Internet oder jeden anderen Weg.</p>
+  </div>
+</div>
+
+<h2>Wie es technisch funktioniert</h2>
+<p>
+  Zwei Schichten: eine, die Geräte zusammenbringt, und eine, über die danach
+  alles Weitere direkt fließt.
+</p>
+
+<ol class="schritte">
+  <li><b>Geräte finden sich selbst.</b>
+      Im selben WLAN per UDP-Rundruf auf Port <code>42424</code> — niemand
+      muss eine Adresse eintippen.</li>
+  <li><b>Einmaliger Verbindungsaufbau.</b>
+      Über einen lokalen Vermittlungsdienst tauschen zwei Geräte ihre
+      Verbindungsdaten aus (WebRTC). Danach wird er nicht mehr gebraucht.</li>
+  <li><b>Direkte Verbindung.</b>
+      Nachrichten laufen von Gerät zu Gerät, durch WebRTC verschlüsselt.
+      Scheitert das — etwa hinter strengem Mobilfunk-NAT —, gibt es einen
+      Rückfallweg über den Vermittler, dort mit ECDH&nbsp;P-256 und
+      AES-256-GCM. <strong>Auch dann sieht der Vermittler keinen
+      Klartext.</strong></li>
+  <li><b>Jede Nachricht ist signiert.</b>
+      Die Kennung eines Knotens ist aus seinem öffentlichen Schlüssel
+      abgeleitet. Man kann keinen fremden Absender vortäuschen.</li>
+  <li><b>Das Netz heilt sich.</b>
+      Jeder neue Knoten verbindet sich mit allen bekannten. Fällt einer aus,
+      finden die übrigen neue Wege.</li>
+</ol>
+
+<div class="kasten gut">
+  <b>Nachgewiesen:</b> Am 09.08.2026 tauschten ein lokales Netz und
+  <code>innobytix-it.de</code> Nachrichten aus, mit denselben Peers auf beiden
+  Seiten. Im Lasttest wurden rund 26.000 Zustellungen ohne Verlust gemessen.
+</div>
+
+<h2>Wenn es ernst wird</h2>
+<p>
+  Ein Sprachmodell, das auf einem Laptop läuft, ist klein — und kleine Modelle
+  erfinden Dinge. Das ist im Alltag ärgerlich und in einer Notlage gefährlich.
+  Deshalb ist genau dieser Punkt mehrfach abgesichert:
+</p>
+
+<div class="tabelle-rahmen">
+<table>
+  <tr><th>Ebene</th><th>Was sie tut</th></tr>
+  <tr><td><b>Merkblatt</b></td>
+      <td>Fester, geprüfter Text für acht Notlagen — mit <i>Sofort</i> und
+          <i>Niemals</i>. Braucht weder KI noch Archiv noch Netz.</td></tr>
+  <tr><td><b>Notfall-Zuordnung</b></td>
+      <td>Notfallsprache wird auf Archivbegriffe abgebildet: „schlagader
+          gerissen" führt zu <i>Blutstillung</i>, nicht zu einem
+          Anatomie-Artikel.</td></tr>
+  <tr><td><b>Herkunft</b></td>
+      <td>Unter jeder Antwort steht, worauf sie beruht — und der Artikel ist
+          im Wortlaut abrufbar.</td></tr>
+  <tr><td><b>Schwelle</b></td>
+      <td>Ein Knoten bietet sich dem Netz nur als Rechenknoten an, wenn sein
+          Modell groß genug ist. Gemessen, nicht am Dateinamen geraten.</td></tr>
+  <tr><td><b>Kein Rat im Notfall-Kanal</b></td>
+      <td>Der Notfall-Kanal bekommt <b>nie</b> automatische KI-Antworten.</td></tr>
+</table>
+</div>
+
+<div class="kasten warnung">
+  <b>Die Regel dahinter:</b> In einer Krise ist keine Antwort sicherer als
+  eine falsche. Deshalb sagt Ilija lieber „dazu habe ich nichts", als etwas
+  zu erfinden — und wenn er zusammenfasst, nennt er die Quelle.
+</div>
+
+<h2>Woraus es besteht</h2>
+<div class="tabelle-rahmen">
+<table>
+  <tr><th>Datei</th><th>Schicht</th><th>Aufgabe</th></tr>
+  <tr><td><code>SETUP.py</code></td><td>Einrichtung</td>
+      <td>Hardware erkennen, Modell und Archive laden, Passwort setzen,
+          Speicherort wählen</td></tr>
+  <tr><td><code>start.py</code></td><td>Einrichtung</td>
+      <td>Startet alle Dienste, prüft die Archivtiefe, zeigt QR-Codes</td></tr>
+  <tr><td><code>signaling_server.py</code></td><td>Server</td>
+      <td>Vermittlung, Geräte-Suche, Paket- und Archiv-Weitergabe</td></tr>
+  <tr><td><code>signaling_server.go</code></td><td>Server</td>
+      <td>Dasselbe in Go — eine Datei, kein Python nötig</td></tr>
+  <tr><td><code>OWLP_Server.exe</code></td><td>Server</td>
+      <td>Fertige Windows-Fassung (~6,5&nbsp;MB)</td></tr>
+  <tr><td><code>owlp_server</code> · <code>owlp_server_arm</code></td><td>Server</td>
+      <td>Fertige Fassungen für Linux und Raspberry&nbsp;Pi</td></tr>
+  <tr><td><code>network.js</code></td><td>Oberfläche</td>
+      <td>Das Herzstück: Verbindungen, Verschlüsselung, Signaturen,
+          Weitergabe</td></tr>
+  <tr><td><code>index.html</code></td><td>Oberfläche</td>
+      <td>Chat, KI, Archivsuche, Merkblatt</td></tr>
+  <tr><td><code>welcome.html</code></td><td>Oberfläche</td>
+      <td>Einstieg: beitreten oder eigenen Knoten herunterladen</td></tr>
+  <tr><td><code>hilfe.html</code></td><td>Oberfläche</td>
+      <td>Router-Anleitungen: FRITZ!Box, Speedport, TP-Link, ASUS,
+          Vodafone, O2</td></tr>
+  <tr><td><code>meshtastic_bridge.py</code></td><td>Funk</td>
+      <td>Brücke zu LoRa-Funkgeräten</td></tr>
+  <tr><td><code>starten.bat</code> · <code>starten.sh</code></td><td>System</td>
+      <td>Im Download: startet den passenden Server automatisch</td></tr>
+</table>
+</div>
+
+<h2>Wie es sich verbreitet</h2>
+<p>
+  Von Hand zu Hand. Wer einen Knoten betreibt, stellt eine Seite bereit, von
+  der Nachbarn das ganze Paket herunterladen können — <strong>ohne
+  Internet</strong>, direkt aus dem lokalen Netz. Das Paket enthält Server,
+  Oberfläche und Startskripte; auf einem eingerichteten Stick kommen die
+  Archive und das Modell dazu.
+</p>
+
+<div class="kasten">
+  Auf einem laufenden Knoten: <code>starten.bat</code> doppelklicken, dann im
+  Browser die angezeigte Adresse öffnen. <b>Nicht</b> <code>index.html</code>
+  direkt anklicken — als Datei geöffnet erreicht die Seite weder KI noch
+  Archiv noch Netz.
+</div>
+
+<h2>Warum kein zentraler Server?</h2>
+<p>
+  Zentrale Systeme versagen genau dann, wenn man sie am dringendsten braucht.
+  Signal braucht Rechenzentren. WhatsApp braucht Meta. Telegram braucht
+  Telegram.
+</p>
+<p>
+  Das Eulennetzwerk hat niemanden, der es abschalten kann. Es gibt eine
+  öffentliche Instanz als Treffpunkt — aber sie ist eine Bequemlichkeit, keine
+  Bedingung. Fällt sie aus, reden die lokalen Netze weiter.
+</p>
+
+<h2>Was es nicht ist</h2>
+<p>
+  Kein Ersatz für den Rettungsdienst, solange es einen gibt. Kein Ersatz für
+  einen Erste-Hilfe-Kurs. Und keine Garantie: Ein kleines Sprachmodell kann
+  irren, auch mit allen Vorkehrungen. Deshalb steht unter jeder Antwort, woher
+  sie kommt — damit man sie prüfen kann, statt sie glauben zu müssen.
+</p>
+
+<div style="text-align:center;">
+  <a class="zurueck" href="welcome.html">← Zurück zum Einstieg</a>
+</div>
+
+<footer>
+  Eulennetzwerk / OWLP · Manuel Person, InnoBytix-IT, Offenburg<br>
+  Lizenz: GNU AGPL-3.0 · Stand: 12.08.2026
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,187 @@
+# OWLP — Apache-Konfiguration für die gehostete Instanz (IONOS)
+#
+# Herkunft dieser Datei, weil sie eine Geschichte hat:
+#
+# Bis 04.08.2026 existierte sie nur auf dem Server, nicht im Projekt. Am
+# 04.08. wurde sie aus dem Gedächtnis rekonstruiert — und die Rekonstruktion
+# war an zwei Stellen falsch. Am 06.08.2026 wurde sie mit dem echten,
+# laufenden Original von `ilija_wasm` zusammengeführt. Was hier steht, ist
+# jetzt: die bewährten Teile des Originals + zwei Ergänzungen, die durch
+# Messungen belegt sind. Beides ist unten je Block vermerkt.
+#
+# Die Lehre daraus gehört dazu: Eine Konfiguration, die nur auf dem Server
+# existiert, ist verloren, sobald jemand den Ordner neu aufsetzt. Und eine
+# rekonstruierte Konfiguration ist eine Vermutung, bis sie gemessen wurde.
+
+
+# 1. Skriptdateien als Text ausliefern, nicht ausführen
+# ------------------------------------------------------
+# ORIGINAL — unverändert übernommen, weil erwiesen funktionierend.
+#
+# IONOS führt .py über CGI aus. `ilija_kernel.py` und `owlp2d.py` liegen aber
+# zum Herunterladen dort — als Quelltext, damit sich ein Knoten von der Seite
+# nachbauen lässt. Ohne diese Regel antwortet der Server mit HTTP 500.
+# (CLAUDE.md, "Bewiesene Bugs", Nr. 5)
+#
+# WARUM NICHT AddType: Die Rekonstruktion vom 04.08. benutzte
+# `AddType text/plain .py`. Das setzt nur den MIME-Typ und hindert Apache
+# NICHT daran, die Datei weiterhin an den CGI-Handler zu geben — die 500
+# blieb. Am 06.08.2026 auf `/eulennetzwerk` nachgemessen:
+#
+#     ilija_wasm/ilija_kernel.py     → 200  text/plain   (SetHandler)
+#     eulennetzwerk/ilija_kernel.py  → 500               (AddType)
+#
+# `SetHandler default-handler` nimmt den Handler weg, `ForceType` setzt den
+# Typ. Beides ist nötig, keines allein genügt.
+<FilesMatch "\.py$">
+    SetHandler default-handler
+    ForceType text/plain
+</FilesMatch>
+
+# ERGÄNZUNG 06.08.2026 — gleiche Technik für die Skripte, die ein Betreiber
+# ausführen soll. Wer sein Gerät zum Netzknoten macht, muss das Skript vorher
+# lesen können, ohne es herunterzuladen. Ohne diese Regel liefert der Server
+# `hotspot.ps1` ganz ohne Content-Type aus (am 06.08. gemessen).
+<FilesMatch "\.(ps1|bat|sh)$">
+    SetHandler default-handler
+    ForceType text/plain
+</FilesMatch>
+
+
+# 2. CORS erlauben
+# ----------------
+# ORIGINAL — unverändert übernommen.
+#
+# Nötig für WebRTC-Signaling und externe Knoten: Ein Browser auf einer
+# anderen Herkunft (Pi im Heimnetz, Stick, zweite Instanz) muss
+# `signaling.php` erreichen dürfen. Ohne diese Header scheitert jeder
+# Einstieg von außerhalb dieser Domain.
+#
+# In der Rekonstruktion vom 04.08. fehlte dieser Block vollständig. Wäre sie
+# über die laufende Instanz gespielt worden, hätte sie die Fremdanbindung
+# abgeschaltet — ohne sichtbaren Fehler auf der Seite selbst.
+Header always set Access-Control-Allow-Origin "*"
+Header always set Access-Control-Allow-Methods "GET, POST, OPTIONS"
+Header always set Access-Control-Allow-Headers "Content-Type"
+
+
+# 3. Kein Browser-Cache für Code und Konfiguration
+# ------------------------------------------------
+# ERGÄNZUNG — im Livetest am 04.08.2026 als nötig nachgewiesen.
+#
+# Zwei verschiedene Gründe, gleiche Regel:
+#
+#   .js/.css/.html — sonst läuft ein Gerät nach einem Update weiter mit den
+#   alten Dateien. Die Einstiegsseite muss mit rein: steckt sie im Cache, lädt
+#   sie auch die alten Skripte nach.
+#
+#   .json — hier steckt `registry.json`, die Liste der Server, über die ein
+#   Knoten überhaupt ins Netz findet. Genau diese Liste ist das Mittel, um
+#   Knoten umzulenken, wenn ein Server ausfällt oder nicht mehr
+#   vertrauenswürdig ist. Liegt sie im Browser-Cache, läuft der Knoten weiter
+#   die alten Adressen an und die Umlenkung verpufft.
+#
+# Nachgewiesen: Eine geänderte registry.json wurde vom Browser weiter mit dem
+# alten Inhalt beantwortet. In den beiden Server-Nachbauten
+# (signaling_server.py/.go) ist es dort korrigiert; hier das Gegenstück für
+# die gehostete Fassung.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(js|css|html|json)$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+    </FilesMatch>
+</IfModule>
+
+
+# 4. Interne Dateien nicht ausliefern
+# -----------------------------------
+# ERGÄNZUNG — am 06.08.2026 als nötig gemessen, nicht vermutet:
+#
+#     ilija_wasm/peers_data.json     → 200   (öffentlich lesbar)
+#     eulennetzwerk/peers_data.json  → 403   (mit dieser Regel)
+#
+# `postfach_data.json` gab dort nur deshalb 404, weil noch nie eine Nachricht
+# hinterlegt wurde — es enthält die Nachrichten für abwesende Peers und wäre
+# ab der ersten ebenso offen gewesen.
+#
+# `bruecke_token.txt` ist das Geheimnis, mit dem eine entfernte Brücke sich
+# ausweist (H8) — wer es lesen kann, kann die Signaturprüfung aller Empfänger
+# aushebeln. Die übrigen enthalten Peer-IDs, Postfachinhalte und die noch
+# nicht gefunkte Warteschlange.
+#
+# Die Namen stammen aus den define()-Zeilen in signaling.php, nicht aus dem
+# Gedächtnis — wer dort etwas umbenennt, muss hier nachziehen.
+#
+# ERGAENZUNG 02.09.2026 — zwei Dateien der Tunnel-Durchreiche (tunnel.php):
+#
+# `tunnel_token.txt` ist dasselbe wie `bruecke_token.txt`, eine Ebene weiter:
+# das Geheimnis, mit dem der Heimknoten sich ausweist, wenn er eine ANTWORT
+# ablegt. Wer es lesen kann, kann jedem Besucher beliebigen Text als
+# Archivinhalt unterschieben — mit dem Kennzeichen einer echten Quelle.
+#
+# `tunnel_state.json` fuehrt Buch, WER wie viele Fragen offen hat. Der
+# Absender steht dort als Hash. Ein SHA-256 ueber eine IPv4 ist in Sekunden
+# rueckrechenbar (2^32 Moeglichkeiten), deshalb ist er zusaetzlich gesalzen —
+# und deshalb steht die Datei trotzdem hier. Zwei Schranken, weil eine
+# Fehlkonfiguration sonst sofort Besucher-IPs veroeffentlicht.
+#
+# Die oeffentliche Warteschlange `tunnel/warteschlange.json` ist bewusst NICHT
+# geschuetzt: Der Heimknoten muss sie ohne PHP lesen koennen, das ist der
+# ganze Zweck des Aufbaus.
+#
+# `registry.json` steht bewusst NICHT in dieser Liste: Sie muss öffentlich
+# lesbar bleiben, network.js holt sie beim Start (loadRegistry).
+<IfModule mod_authz_core.c>
+    <FilesMatch "^(bruecke_token\.txt|tunnel_token\.(txt|php)|tunnel_state\.(json|php).*|peers_data\.json|postfach_data\.json|bruecke_raus\.json|federation_data\.json|federation_peers_cache\.json)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+
+# 5. Sicherungskopien niemals ausliefern
+# --------------------------------------
+# ERGÄNZUNG 06.08.2026, Anlass war ein echter Vorfall:
+#
+# Beim ersten Upload nach `/eulennetzwerk` gingen sieben Sicherungskopien mit
+# hoch, darunter `signaling - Kopie.php.txt` — der vollständige Quelltext des
+# Signaling-Servers vom 2. August, also der Stand VOR den Korrekturen. Er war
+# im Browser lesbar und zeigte damit, wo die inzwischen geschlossenen Lücken
+# sassen. Ein Geheimnis stand nicht darin (siehe Block 4), der Schaden wäre
+# trotzdem eine Landkarte der Schwachstellen gewesen.
+#
+# Die Regel greift unabhängig davon, ob jemand beim Hochladen aufpasst — und
+# genau darum geht es. Erfasst werden Windows- und Linux-Kopiennamen sowie
+# Editor-Sicherungen.
+#
+# STAND: noch ungetestet. Beim Vorfall waren die Dateien bereits gelöscht,
+# bevor die Regel oben war. Mit einer Wegwerfdatei nachprüfen.
+<IfModule mod_authz_core.c>
+    <FilesMatch "( - Kopie|[ _-]Kopie|[ _-]copy|\.bak|~)\.|\.(bak|old|orig|save|swp)$|\.(php|ps1|bat|sh|py)\.txt$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+# 6. Namens-"Korrektur" von Apache abschalten
+# -------------------------------------------
+# ERGAENZUNG 02.09.2026, live gemessen und nicht vermutet.
+#
+# mod_speling haelt zwei Dateinamen, die sich um EIN Zeichen unterscheiden,
+# fuer einen Tippfehler und leitet um. Auf dieser Instanz:
+#
+#     GET tunnel/a_<marke>.json   ->  301  ->  tunnel/f_<marke>.json
+#
+# Die Abfrage nach der ANTWORT landete bei der FRAGE. Ein Browser folgt der
+# Umleitung stillschweigend; weil in der Fragedatei kein `ok` steht, haette
+# der Besucher "hat geantwortet, nichts gefunden" gelesen -- eine Auskunft,
+# die es nie gab. Dieselbe Fehlerklasse wie Bug 19, 20 und 26.
+#
+# Nebenbei plaudert es Dateinamen aus: Die Anfrage nach `tunnel_token.txt`
+# antwortete mit 300 und der Auskunft, es gebe `tunnel_token.php`.
+#
+# Die Dateinamen heissen inzwischen `frage_`/`antwort_` und sind nicht mehr
+# verwechselbar, und der Client prueft die Marke in der Antwort. Diese Zeile
+# ist die dritte Schranke -- und die einzige, die auch kuenftige
+# Namenspaare schuetzt, an die niemand gedacht hat.
+<IfModule mod_speling.c>
+    CheckSpelling Off
+</IfModule>

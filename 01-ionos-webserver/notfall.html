@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notfall-Merkblatt — Eulennetzwerk</title>
+<!--
+  ═══════════════════════════════════════════════════════════════════
+  DIESE SEITE BRAUCHT NICHTS.
+
+  Kein JavaScript, kein Server, kein Netz, keine Schriftart von außen,
+  kein Bild. Nur HTML und CSS. Sie öffnet sich in jedem Browser, auch
+  per Doppelklick als Datei, und sie ist auch dann noch lesbar, wenn
+  man sie in einem Texteditor öffnet.
+
+  Der Grund: Das Merkblatt ist die unterste Ebene des Systems. Es soll
+  tragen, wenn Modell, Archiv, Netz und Server ausgefallen sind. Bis
+  13.08.2026 stand es ausschließlich im JavaScript von index.html —
+  damit hing ausgerechnet der wichtigste Text an einer funktionierenden
+  Skript-Maschine.
+
+  SIE IST ZUM AUSDRUCKEN GEDACHT. Papier braucht keinen Strom.
+
+  ACHTUNG BEI ÄNDERUNGEN: Derselbe Text steht ein zweites Mal in
+  index.html (Konstante MERKBLATT). Beide müssen übereinstimmen —
+  web/pruefe_merkblatt.py vergleicht sie.
+  ═══════════════════════════════════════════════════════════════════
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #17150f; color: #ece4d3;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.6; padding: 28px 18px 60px;
+  }
+  .blatt { max-width: 780px; margin: 0 auto; }
+
+  .kopf {
+    border: 1px solid #c1442a55; border-radius: 10px;
+    background: #c1442a12; padding: 14px 18px; margin-bottom: 22px;
+  }
+  .kopf h1 { font-size: 21px; color: #c1442a; margin-bottom: 8px; }
+  .kopf p  { margin-bottom: 6px; }
+  .kopf .leise { font-size: 12.5px; color: #9c9184; }
+
+  .karte {
+    border: 1px solid #3a3529; border-radius: 10px;
+    background: #1f1c16; padding: 15px 18px; margin-bottom: 14px;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .karte h2 { font-size: 17px; margin-bottom: 12px; }
+
+  .label {
+    font-size: 11.5px; font-weight: 700; letter-spacing: 1px;
+    margin-top: 4px;
+  }
+  .label.sofort  { color: #5ba05b; }
+  .label.niemals { color: #c1442a; margin-top: 14px; }
+  ul { margin: 6px 0 0 20px; }
+  li { margin-bottom: 5px; }
+  .niemals-liste li { color: #d8c4bc; }
+
+  .fuss {
+    margin-top: 26px; padding-top: 16px; border-top: 1px solid #3a3529;
+    font-size: 12.5px; color: #6e675c;
+  }
+  .fuss a { color: #c68a42; }
+
+  /* Auf Papier: schwarz auf weiß, nichts verschwenden. Ein ausgedrucktes
+     Blatt ist die einzige Fassung, die auch ohne Strom funktioniert. */
+  @media print {
+    body { background: #fff; color: #000; padding: 0; font-size: 10.5pt; }
+    .karte { background: #fff; border: 1px solid #999; margin-bottom: 8px;
+             padding: 8px 10px; }
+    .kopf { background: #fff; border: 2px solid #000; }
+    .kopf h1 { color: #000; }
+    .label.sofort  { color: #000; }
+    .label.niemals { color: #000; text-decoration: underline; }
+    .niemals-liste li { color: #000; }
+    .fuss { color: #333; }
+  }
+</style>
+</head>
+<body>
+<div class="blatt">
+
+<div class="kopf">
+  <h1>🆘 Notfall-Merkblatt</h1>
+  <p><strong>Ist ein Notruf möglich: zuerst 112.</strong> Nichts hier ersetzt das.</p>
+  <p>Dieses Merkblatt ist für den Fall, dass niemand erreichbar ist.</p>
+  <p class="leise">Fester Text — keine KI, kein Archiv, keine Suche, kein Netz.
+     Diese Seite funktioniert auch als Datei auf einem Stick.
+     <strong>Zum Ausdrucken gedacht.</strong></p>
+</div>
+
+<div class="karte">
+  <h2>Starke Blutung · Schlagader</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>Eigenschutz: Handschuhe, notfalls Plastiktüte über die Hand.</li>
+    <li>MIT DER HAND FEST AUF DIE WUNDE DRÜCKEN. Nicht nachlassen.</li>
+    <li>Wenn möglich: Arm oder Bein hochhalten.</li>
+    <li>Druckverband anlegen — der Druck bleibt dabei bestehen.</li>
+    <li>Blutet es durch: zweiten Verband darüber. Den ersten NICHT abnehmen.</li>
+    <li>Lässt es sich nicht stillen: oberhalb abbinden (nur Arm/Bein), Uhrzeit notieren.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>Den Druck lockern, um „nachzusehen".</li>
+    <li>Einen steckenden Fremdkörper herausziehen — er stopft die Wunde.</li>
+    <li>Eine stark blutende Wunde auswaschen.</li>
+    <li>Eine einmal angelegte Abbindung wieder lösen.</li>
+  </ul>
+</div>
+
+<div class="karte">
+  <h2>Bewusstlos · atmet NICHT</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>Laut ansprechen, an den Schultern rütteln.</li>
+    <li>Atmung prüfen — höchstens 10 Sekunden: sehen, hören, fühlen.</li>
+    <li>Keine normale Atmung → sofort drücken:</li>
+    <li>Mitte des Brustkorbs, 5–6 cm tief, 100–120 mal pro Minute.</li>
+    <li>30 mal drücken, dann 2 mal beatmen.</li>
+    <li>Beatmung nicht möglich oder nicht gewollt? NUR DRÜCKEN, ohne Pause.</li>
+    <li>Weitermachen, bis die Person sich bewegt oder jemand übernimmt.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>Warten, ob „von selbst" wieder Atmung einsetzt.</li>
+    <li>Zu zaghaft drücken — gebrochene Rippen sind hinnehmbar, ein stehendes Herz nicht.</li>
+    <li>Allein aufhören, solange jemand ablösen könnte.</li>
+  </ul>
+</div>
+
+<div class="karte">
+  <h2>Bewusstlos · atmet</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>Stabile Seitenlage:</li>
+    <li>Nahen Arm nach oben anwinkeln.</li>
+    <li>Fernen Arm über die Brust, Handrücken an die Wange.</li>
+    <li>Fernes Bein am Knie beugen, daran zu dir herüberziehen.</li>
+    <li>Kopf nackenwärts überstrecken, Mund öffnen.</li>
+    <li>Atmung immer wieder prüfen. Zudecken.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>Allein lassen.</li>
+    <li>Etwas zu trinken geben.</li>
+    <li>Ein Kissen unter den Kopf legen — das verschließt den Atemweg.</li>
+  </ul>
+</div>
+
+<div class="karte">
+  <h2>Verbrennung · Verbrühung</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>Hitzequelle weg, brennende Kleidung löschen.</li>
+    <li>Kleine Fläche (kleiner als eine Handfläche): 10–20 Minuten mit handwarmem Wasser kühlen.</li>
+    <li>Große Fläche: nur kurz kühlen, höchstens 10 Minuten — sonst unterkühlt die Person.</li>
+    <li>Locker mit sauberem, fusselfreiem Tuch abdecken.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>Eis oder eiskaltes Wasser.</li>
+    <li>Salbe, Mehl, Butter, Zahnpasta, Öl.</li>
+    <li>Brandblasen öffnen.</li>
+    <li>Festgebrannte Kleidung abziehen — herumschneiden.</li>
+  </ul>
+</div>
+
+<div class="karte">
+  <h2>Vergiftung</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>Reste und Verpackung aufheben — sie sagen, was es war.</li>
+    <li>Bei Bewusstsein: Mund ausspülen, in kleinen Schlucken Wasser.</li>
+    <li>Ruhig lagern, ständig beobachten.</li>
+    <li>Bewusstlos, aber Atmung vorhanden → stabile Seitenlage.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>ERBRECHEN AUSLÖSEN. Ätzendes verbrennt den Weg ein zweites Mal.</li>
+    <li>Milch geben — sie beschleunigt die Aufnahme vieler Gifte.</li>
+    <li>Salzwasser.</li>
+  </ul>
+</div>
+
+<div class="karte">
+  <h2>Unterkühlung</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>Aus Kälte und Nässe holen, vor Wind schützen.</li>
+    <li>Nasse Kleidung entfernen, trocken einpacken — Kopf nicht vergessen.</li>
+    <li>SEHR VORSICHTIG bewegen.</li>
+    <li>Bei Bewusstsein: warme, gezuckerte Getränke.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>Reiben oder massieren.</li>
+    <li>Alkohol.</li>
+    <li>Heißes Bad, Heizlüfter, direkte Hitze.</li>
+    <li>Ruckartig bewegen — das kann das Herz aus dem Takt bringen.</li>
+  </ul>
+</div>
+
+<div class="karte">
+  <h2>Knochenbruch</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>In der vorgefundenen Stellung ruhigstellen.</li>
+    <li>Mit Decken, Kleidung, Polstern abstützen.</li>
+    <li>Offene Wunde keimfrei abdecken.</li>
+    <li>Kühlen — nicht direkt auf die Haut.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>Einrenken oder geradeziehen.</li>
+    <li>Bei Verdacht auf Bein-, Becken- oder Wirbelbruch aufstehen lassen.</li>
+  </ul>
+</div>
+
+<div class="karte">
+  <h2>Stromunfall</h2>
+  <div class="label sofort">SOFORT</div>
+  <ul>
+    <li>ERST STROM ABSCHALTEN. Sicherung, Stecker, Hauptschalter.</li>
+    <li>Hochspannung (Bahn, Freileitung): Abstand halten, nicht nähern.</li>
+    <li>Erst danach anfassen.</li>
+    <li>Bewusstsein und Atmung prüfen — bei Stromunfall häufig Herzstillstand.</li>
+    <li>Verbrennungen an Ein- und Austrittsstelle suchen.</li>
+  </ul>
+  <div class="label niemals">NIEMALS</div>
+  <ul class="niemals-liste">
+    <li>Die Person berühren, solange Strom anliegt — du wirst das zweite Opfer.</li>
+    <li>Wasser verwenden.</li>
+  </ul>
+</div>
+
+<div class="fuss">
+  Grundlage: gängiger Erste-Hilfe-Konsens (DRK / ERC).
+  Ersetzt keinen Erste-Hilfe-Kurs — mach einen, solange es geht.<br>
+  Eulennetzwerk / OWLP · AGPL-3.0 · Stand 13.08.2026
+</div>
+
+</div>
+</body>
+</html>

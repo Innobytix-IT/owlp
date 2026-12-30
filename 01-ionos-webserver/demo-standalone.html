@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>OWLP Chat-Fenster — Vorschau (eigenständig)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  body {
+    margin: 0; min-height: 100vh;
+    background: #12110F;
+    display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, sans-serif;
+  }
+  .hint {
+    position: fixed; top: 16px; left: 16px; color: #6b6459;
+    font-size: 12px; max-width: 320px; line-height: 1.5;
+  }
+  .hint b { color: #93897A; }
+</style>
+</head>
+<body>
+  <p class="hint">
+    <b>Eigenständige Vorschau</b> — funktioniert per Doppelklick, kein Server nötig.
+    Simulierte Peers und Nachrichten. Rechts unten: neue Nachricht kommt nach 3s
+    auf "Notfall" an, um den Puls-Effekt zu zeigen.
+  </p>
+  <div id="owlp-chat"></div>
+
+  <script>
+  // ============================================================
+  // Alles in einer Datei, klassisches <script> (kein type="module"),
+  // damit Doppelklick aus dem Dateisystem heraus zuverlässig
+  // funktioniert. Für die echte Website weiterhin owlp-chat-widget.js
+  // (als ES-Modul) verwenden — dort läuft die Seite über einen
+  // echten Server, wo import/export problemlos funktioniert.
+  // ============================================================
+
+  const STYLES = `
+  .owlp-chat {
+    --bg-deep: #1B1916; --bg-panel: #24211C; --bg-panel-2: #2C2820;
+    --ink: #ECE4D3; --ink-muted: #93897A; --hairline: #3A3529;
+    --signal: #C68A42; --signal-dim: #7A5A32; --alert: #C1442A; --alert-dim: #6E2A1C;
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    color: var(--ink); background: var(--bg-deep);
+    border: 1px solid var(--hairline); border-radius: 6px;
+    width: 380px; max-width: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .owlp-chat * { box-sizing: border-box; }
+  .owlp-chat__mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .owlp-chat__header { padding: 10px 12px; background: var(--bg-panel); border-bottom: 1px solid var(--hairline); display: flex; align-items: center; justify-content: space-between; }
+  .owlp-chat__title { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); }
+  .owlp-chat__status { font-size: 11px; display: flex; align-items: center; gap: 6px; color: var(--ink-muted); }
+  .owlp-chat__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--signal-dim); }
+  .owlp-chat__dot--live { background: var(--signal); }
+  @media (prefers-reduced-motion: no-preference) { .owlp-chat__dot--pulse { animation: owlp-pulse 1.6s ease-in-out infinite; } }
+  @keyframes owlp-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  .owlp-chat__dial { display: flex; border-bottom: 1px solid var(--hairline); background: var(--bg-panel); }
+  .owlp-chat__dial-pos { flex: 1; padding: 8px 4px; text-align: center; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-family: inherit; }
+  .owlp-chat__dial-pos:hover { color: var(--ink); }
+  .owlp-chat__dial-pos--active[data-ch="general"] { color: var(--signal); border-bottom-color: var(--signal); }
+  .owlp-chat__dial-pos--active[data-ch="notfall"] { color: var(--alert); border-bottom-color: var(--alert); }
+  .owlp-chat__log { flex: 1; min-height: 220px; max-height: 340px; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; }
+  .owlp-chat__log:focus { outline: 2px solid var(--signal); outline-offset: -2px; }
+  .owlp-chat__msg-meta { font-size: 10px; color: var(--ink-muted); display: flex; gap: 6px; margin-bottom: 2px; }
+  .owlp-chat__msg-meta--notfall { color: var(--alert); }
+  .owlp-chat__msg-text { color: var(--ink); word-break: break-word; }
+  .owlp-chat__empty { color: var(--ink-muted); font-size: 12px; padding: 8px 0; }
+  .owlp-chat__peers { border-top: 1px solid var(--hairline); max-height: 100px; overflow-y: auto; font-size: 12px; }
+  .owlp-chat__peer { padding: 5px 12px; display: flex; align-items: center; gap: 6px; cursor: pointer; border-bottom: 1px solid var(--bg-panel); }
+  .owlp-chat__peer:hover { background: var(--bg-panel); }
+  .owlp-chat__peer--target { background: var(--bg-panel-2); }
+  .owlp-chat__peer-id { color: var(--ink-muted); }
+  .owlp-chat__peer-badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; background: var(--signal-dim); color: var(--ink); }
+  .owlp-chat__form { display: flex; border-top: 1px solid var(--hairline); background: var(--bg-panel); }
+  .owlp-chat__input { flex: 1; background: transparent; border: none; color: var(--ink); padding: 10px 12px; font-size: 13px; font-family: inherit; }
+  .owlp-chat__input:focus { outline: none; }
+  .owlp-chat__input::placeholder { color: var(--ink-muted); }
+  .owlp-chat__send { background: none; border: none; border-left: 1px solid var(--hairline); color: var(--signal); padding: 0 16px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; font-family: inherit; }
+  .owlp-chat__send:hover { background: var(--bg-panel-2); }
+  .owlp-chat[data-armed="notfall"] .owlp-chat__send { color: var(--alert); }
+  `;
+
+  function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function shortId(id) {
+      if (!id) return '???';
+      return id.replace(/^node-/, '').slice(0, 8);
+  }
+
+  function mountChatWidget(selector, network) {
+      const host = typeof selector === 'string' ? document.querySelector(selector) : selector;
+      if (!host) throw new Error('owlp-chat: Ziel-Element "' + selector + '" nicht gefunden');
+
+      if (!document.getElementById('owlp-chat-styles')) {
+          const styleTag = document.createElement('style');
+          styleTag.id = 'owlp-chat-styles';
+          styleTag.textContent = STYLES;
+          document.head.appendChild(styleTag);
+      }
+
+      host.innerHTML =
+        '<div class="owlp-chat" data-armed="general">' +
+          '<div class="owlp-chat__header">' +
+            '<span class="owlp-chat__title">Mesh-Funk</span>' +
+            '<span class="owlp-chat__status owlp-chat__mono">' +
+              '<span class="owlp-chat__dot" data-role="dot"></span>' +
+              '<span data-role="peercount">0 verbunden</span>' +
+            '</span>' +
+          '</div>' +
+          '<div class="owlp-chat__dial" role="tablist" aria-label="Kanal wählen">' +
+            '<button class="owlp-chat__dial-pos owlp-chat__dial-pos--active" data-ch="general" role="tab" aria-selected="true">Allgemein</button>' +
+            '<button class="owlp-chat__dial-pos" data-ch="notfall" role="tab" aria-selected="false">Notfall</button>' +
+          '</div>' +
+          '<div class="owlp-chat__log" role="log" aria-live="polite" tabindex="0" data-role="log">' +
+            '<p class="owlp-chat__empty">Noch keine Nachrichten auf diesem Kanal.</p>' +
+          '</div>' +
+          '<div class="owlp-chat__peers" data-role="peers"></div>' +
+          '<form class="owlp-chat__form" data-role="form">' +
+            '<input class="owlp-chat__input owlp-chat__mono" type="text" maxlength="500" placeholder="Nachricht an Allgemein…" data-role="input" autocomplete="off" />' +
+            '<button class="owlp-chat__send" type="submit" data-role="send">Senden</button>' +
+          '</form>' +
+        '</div>';
+
+      const el = {
+          root: host.querySelector('.owlp-chat'),
+          dot: host.querySelector('[data-role="dot"]'),
+          peercount: host.querySelector('[data-role="peercount"]'),
+          log: host.querySelector('[data-role="log"]'),
+          peers: host.querySelector('[data-role="peers"]'),
+          form: host.querySelector('[data-role="form"]'),
+          input: host.querySelector('[data-role="input"]'),
+      };
+
+      let channel = 'general';
+      let dmTarget = null;
+      const history = { general: [], notfall: [] };
+      const dmThreads = new Map();
+      let knownPeers = [];
+
+      function activeLog() { return dmTarget ? (dmThreads.get(dmTarget) || []) : history[channel]; }
+
+      function renderLog() {
+          const msgs = activeLog();
+          if (msgs.length === 0) {
+              const empty = dmTarget ? 'Noch keine Direktnachrichten mit diesem Knoten.' : 'Noch keine Nachrichten auf diesem Kanal.';
+              el.log.innerHTML = '<p class="owlp-chat__empty">' + empty + '</p>';
+              return;
+          }
+          el.log.innerHTML = msgs.map(function(m) {
+              const metaClass = !dmTarget && channel === 'notfall' ? 'owlp-chat__msg-meta--notfall' : '';
+              const who = m.senderName ? escapeHtml(m.senderName) : escapeHtml(shortId(m.from));
+              const time = new Date(m.timestamp).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+              return '<div><div class="owlp-chat__msg-meta owlp-chat__mono ' + metaClass + '"><span>' + who + '</span><span>' + time + '</span></div>' +
+                     '<div class="owlp-chat__msg-text">' + escapeHtml(m.text) + '</div></div>';
+          }).join('');
+          el.log.scrollTop = el.log.scrollHeight;
+      }
+
+      function renderPeers() {
+          if (knownPeers.length === 0) { el.peers.innerHTML = ''; return; }
+          el.peers.innerHTML = knownPeers.map(function(p) {
+              return '<div class="owlp-chat__peer owlp-chat__mono ' + (p.id === dmTarget ? 'owlp-chat__peer--target' : '') + '" data-peer="' + p.id + '">' +
+                     '<span class="owlp-chat__peer-id">' + escapeHtml(shortId(p.id)) + '</span>' +
+                     (p.capabilities && p.capabilities.indexOf('compute') !== -1 ? '<span class="owlp-chat__peer-badge">KI</span>' : '') +
+                     '</div>';
+          }).join('');
+      }
+
+      function setChannel(ch) {
+          channel = ch; dmTarget = null;
+          el.root.dataset.armed = ch;
+          host.querySelectorAll('.owlp-chat__dial-pos').forEach(function(btn) {
+              const active = btn.dataset.ch === ch;
+              btn.classList.toggle('owlp-chat__dial-pos--active', active);
+              btn.setAttribute('aria-selected', String(active));
+          });
+          el.input.placeholder = ch === 'notfall' ? 'Notfallmeldung…' : 'Nachricht an Allgemein…';
+          if (ch === 'notfall') el.dot.classList.remove('owlp-chat__dot--pulse');
+          renderLog(); renderPeers();
+      }
+
+      host.querySelectorAll('.owlp-chat__dial-pos').forEach(function(btn) {
+          btn.addEventListener('click', function() { setChannel(btn.dataset.ch); });
+      });
+
+      el.peers.addEventListener('click', function(e) {
+          const row = e.target.closest('[data-peer]');
+          if (!row) return;
+          dmTarget = dmTarget === row.dataset.peer ? null : row.dataset.peer;
+          el.input.placeholder = dmTarget ? ('Direktnachricht an ' + shortId(dmTarget) + '…') : (channel === 'notfall' ? 'Notfallmeldung…' : 'Nachricht an Allgemein…');
+          renderPeers(); renderLog();
+      });
+
+      el.form.addEventListener('submit', function(e) {
+          e.preventDefault();
+          const text = el.input.value.trim();
+          if (!text) return;
+          if (dmTarget) {
+              network.sendChatDirect(dmTarget, text);
+              if (!dmThreads.has(dmTarget)) dmThreads.set(dmTarget, []);
+              dmThreads.get(dmTarget).push({ from: 'ich', text: text, timestamp: Date.now() });
+          } else {
+              network.broadcastChat(text, channel);
+              history[channel].push({ from: 'ich', text: text, timestamp: Date.now() });
+          }
+          el.input.value = '';
+          renderLog();
+      });
+
+      network.onChat(function(peerId, msg) {
+          if (msg.type === 'chat_direct') {
+              const from = msg.from || peerId;
+              if (!dmThreads.has(from)) dmThreads.set(from, []);
+              dmThreads.get(from).push({ from: from, text: msg.text, timestamp: msg.timestamp || Date.now() });
+              if (dmTarget === from) renderLog();
+              return;
+          }
+          const ch = msg.channel || 'general';
+          if (!history[ch]) history[ch] = [];
+          history[ch].push({ from: msg.from || peerId, senderName: msg.sender_name || null, text: msg.text, timestamp: msg.timestamp || Date.now() });
+          if (!dmTarget && ch === channel) renderLog();
+          const currentlyViewingNotfall = !dmTarget && channel === 'notfall';
+          if (ch === 'notfall' && !currentlyViewingNotfall) el.dot.classList.add('owlp-chat__dot--pulse');
+      });
+
+      function pollStats() {
+          try {
+              const stats = network.getStats ? network.getStats() : null;
+              if (!stats) return;
+              knownPeers = stats.peers || [];
+              const connected = stats.total_connected || 0;
+              el.peercount.textContent = connected + ' verbunden';
+              el.dot.classList.toggle('owlp-chat__dot--live', connected > 0);
+              renderPeers();
+          } catch (e) {}
+      }
+      pollStats();
+      setInterval(pollStats, 3000);
+  }
+
+  // ---- Mock-Netzwerk fürs Vorschau, wie in demo.html ----
+  let chatHandler = null;
+  const MockNetwork = {
+      onChat: function(fn) { chatHandler = fn; },
+      broadcastChat: function(text, channel) { console.log('[mock] broadcastChat', channel, text); },
+      sendChatDirect: function(peerId, text) { console.log('[mock] sendChatDirect', peerId, text); },
+      getStats: function() {
+          return { total_connected: 3, peers: [
+              { id: 'node-a1b2c3d4', capabilities: ['compute'] },
+              { id: 'node-77aa88bb', capabilities: [] },
+              { id: 'node-ff00ee11', capabilities: ['compute'] },
+          ]};
+      }
+  };
+
+  mountChatWidget('#owlp-chat', MockNetwork);
+
+  setTimeout(function() { chatHandler('node-a1b2c3d4', { type: 'chat_broadcast', from: 'node-a1b2c3d4', channel: 'general', sender_name: 'Werkstatt-Nord', text: 'Hat jemand Ersatzkondensatoren übrig?', timestamp: Date.now() }); }, 600);
+  setTimeout(function() { chatHandler('node-77aa88bb', { type: 'chat_broadcast', from: 'node-77aa88bb', channel: 'general', sender_name: null, text: 'Ja, komm morgen vorbei.', timestamp: Date.now() }); }, 1200);
+  setTimeout(function() { chatHandler('node-ff00ee11', { type: 'chat_broadcast', from: 'node-ff00ee11', channel: 'notfall', sender_name: 'Knoten-Sued', text: 'Starkregen erwartet, Solarpanels sichern.', timestamp: Date.now() }); }, 3000);
+  </script>
+</body>
+</html>

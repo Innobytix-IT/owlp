@@ -1,0 +1,15 @@
+﻿{
+  "wlan_name": "Eulennetzwerk",
+  "modell_datei": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+  "archiv_datei": "wikipedia_de_all_nopic_2026-01.zim",
+  "session_minuten": 15,
+  "archiv_medizin_datei": "wikipedia_de_medicine_nopic_2026-07.zim",
+  "netz_modus": "hotspot",
+  "server_ip": "192.168.44.28",
+  "hotspot_ip": "192.168.137.1",
+  "audio_bruecke": false,
+  "mqtt_region": "EU_868",
+  "mqtt_rate_limit": 30,
+  "subnetz_praefix": 24,
+  "wlan_passwort": "BITTE-AENDERN-MINDESTENS-12-ZEICHEN"
+}

@@ -1,0 +1,23 @@
+EULENNETZWERK — EIGENER KNOTEN
+================================
+
+Option A — Fertige Programmdatei (empfohlen):
+  Windows: Doppelklick auf starten.bat
+  Linux:   ./starten.sh
+
+Option B — Python vorhanden:
+  python signaling_server.py
+  (oder: python3 signaling_server.py)
+
+Option C — Selbst kompilieren (Go erforderlich):
+  go build -o OWLP_Server signaling_server.go
+
+Danach im Browser oeffnen:
+  http://localhost:8080/welcome.html
+
+Das Netz verbindet sich automatisch mit Nachbarn im WLAN.
+
+Fassung: vollwertiger Knoten
+  Angepasst gegenueber der gehosteten Seite: welcome.html, index.html, network.js, owlp-chat-widget.js, notfall.html, VERSION, OWLP_Server.exe, owlp_server, owlp_server_arm, signaling_server.py, signaling_server.go
+  MAX_PEERS passt sich dem Geraet an (8 / 16 / 32),
+  ueberregionale Kanaele (national, global) sind moeglich.

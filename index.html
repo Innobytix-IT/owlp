@@ -1,0 +1,3642 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ilija – KI-Assistent (WASM Edition)</title>
+    <!-- Pi-Version: kein Pyodide, kein WebLLM — KI läuft auf dem Pi -->
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #17150f;
+            color: #ece4d3;
+            /* HANDY-TASTATUR — drei Stufen, absichtlich in dieser Reihenfolge:
+               1. 100vh    Rueckfall fuer alte Browser
+               2. 100dvh   schrumpft mit der Tastatur (seit 2022 ueberall)
+               3. --sicht  vom VisualViewport gemessen, siehe Skript unten
+               Mit reinem 100vh bleibt die Seite bildschirmhoch, wenn die
+               Tastatur aufgeht — das Eingabefeld rutscht dahinter, und man
+               sieht nicht mehr, was man tippt. */
+            height: 100vh;
+            height: 100dvh;
+            height: var(--sicht, 100dvh);
+            display: flex;
+            flex-direction: column;
+            /* Kein Gummiband-Scrollen des ganzen Dokuments auf iOS —
+               sonst wandert die Kopfzeile beim Tippen weg. */
+            overscroll-behavior: none;
+        }
+
+        /* Header */
+        .header {
+            background: #1f1c16;
+            border-bottom: 1px solid #3a3529;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 12px; }
+
+        /* Die Eule als Emoji — kein Kasten drumherum. Ein Rahmen wuerde
+           sie zu einem Knopf machen; sie ist aber ein Zeichen. */
+        .logo {
+            width: 34px; flex-shrink: 0;
+            font-size: 28px; line-height: 1; text-align: center;
+            filter: saturate(0.92);
+        }
+
+        .header h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.2px; }
+        .header-subtitle { font-size: 11.5px; color: #6e675c; margin-top: 1px; }
+
+        /* ── Rechte Seite der Kopfzeile ──────────────────────────────
+           Regel fuer die ganze Seite: Farbe bedeutet etwas.
+           Ocker = anfassbar · Gruen = laeuft · Rot = Gefahr · sonst nichts.
+           Und nur EIN Element ist gefuellt — der Notfall-Knopf. Alles
+           andere hat bloss einen Rahmen. Deshalb sticht er heraus, ohne
+           laut zu sein. */
+        .kopf-rechts {
+            display: flex; gap: 8px; align-items: center; position: relative;
+        }
+        .btn-notfall {
+            display: flex; align-items: center; gap: 7px;
+            font: inherit; font-size: 13px; font-weight: 600;
+            color: #f4d5c8; cursor: pointer; white-space: nowrap;
+            padding: 7px 15px; border-radius: 8px;
+            background: linear-gradient(180deg, #a83a22, #8d2f1b);
+            border: 1px solid #c1442a;
+            box-shadow: 0 1px 0 #ffffff14 inset, 0 2px 10px #c1442a33;
+        }
+        .btn-notfall:hover { background: linear-gradient(180deg, #bd422a, #9c3520); }
+        .btn-menue {
+            font: inherit; font-size: 17px; line-height: 1;
+            color: #9c9184; cursor: pointer;
+            background: none; border: 1px solid #3a3529;
+            border-radius: 8px; padding: 6px 11px;
+        }
+        .btn-menue:hover { color: #c68a42; border-color: #7a5a32; }
+
+        .kopf-menue {
+            display: none; position: absolute; top: 100%; right: 0;
+            margin-top: 8px; min-width: 232px; z-index: 9000;
+            background: #201d16; border: 1px solid #3a3529;
+            border-radius: 10px; padding: 6px;
+            box-shadow: 0 8px 30px #0009;
+        }
+        .kopf-menue.offen { display: block; }
+        .kopf-menue button {
+            display: block; width: 100%; text-align: left;
+            font: inherit; font-size: 13px; color: #ece4d3;
+            background: none; border: none; border-radius: 6px;
+            padding: 8px 12px; cursor: pointer;
+        }
+        .kopf-menue button:hover { background: #2a261e; }
+        .kopf-menue-trenner {
+            height: 1px; background: #3a3529; margin: 6px 4px;
+        }
+        .kopf-menue-info {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            padding: 6px 12px; font-size: 11.5px; color: #6e675c;
+        }
+        .kopf-menue-info .leise { color: #6e675c; }
+        .compute-punkt {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #232a1e; display: inline-block;
+            transition: background 0.4s;
+        }
+
+        .status-badge {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 12px; color: #6e675c;
+            background: #17150f; padding: 5px 10px;
+            border-radius: 20px; border: 1px solid #3a3529;
+        }
+
+        .status-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #a83a22; transition: background 0.3s;
+        }
+        .status-dot.ready  { background: #5ba05b; }
+        .status-dot.loading { background: #c68a42; animation: pulse 1s infinite; }
+
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        /* Settings Panel */
+        .settings-panel {
+            background: #1a1710;
+            border-bottom: 1px solid #3a3529;
+            padding: 0;
+            flex-shrink: 0;
+        }
+
+        /* Local Mode Bar */
+        .local-bar {
+            padding: 10px 20px;
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            border-bottom: 1px solid #2a261e;
+        }
+
+        .local-label {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 12px; font-weight: 600; color: #5ba05b;
+        }
+
+        .local-label svg { width: 14px; height: 14px; fill: #5ba05b; }
+
+        .model-select-wrapper { display: flex; align-items: center; gap: 8px; }
+        .settings-label { font-size: 12px; color: #6e675c; white-space: nowrap; }
+
+        select, input[type="password"] {
+            background: #1f1c16; border: 1px solid #3a3529;
+            border-radius: 8px; color: #ece4d3;
+            padding: 6px 10px; font-size: 13px; outline: none;
+            transition: border-color 0.2s;
+        }
+        select:focus, input:focus { border-color: #c68a42; }
+        input[type="password"] { width: 200px; }
+
+        /* Cloud Toggle */
+        .cloud-toggle-bar {
+            padding: 8px 20px;
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+        }
+
+        .toggle-wrapper { display: flex; align-items: center; gap: 8px; }
+
+        .toggle-label { font-size: 12px; color: #6e675c; }
+
+        .toggle {
+            position: relative; width: 36px; height: 20px;
+            cursor: pointer;
+        }
+
+        .toggle input { opacity: 0; width: 0; height: 0; }
+
+        .toggle-slider {
+            position: absolute; inset: 0;
+            background: #3a3529; border-radius: 20px;
+            transition: background 0.2s;
+        }
+
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            width: 14px; height: 14px;
+            left: 3px; top: 3px;
+            background: white; border-radius: 50%;
+            transition: transform 0.2s;
+        }
+
+        .toggle input:checked + .toggle-slider { background: #c68a42; }
+        .toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
+
+        .cloud-settings {
+            display: none; align-items: center; gap: 10px; flex-wrap: wrap;
+        }
+        .cloud-settings.visible { display: flex; }
+
+        .btn {
+            padding: 6px 14px; border-radius: 8px; border: none;
+            cursor: pointer; font-size: 13px; font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: #c68a42; color: white; }
+        .btn-primary:hover { background: #a8712f; }
+        .btn-ghost {
+            background: transparent; color: #6e675c;
+            border: 1px solid #3a3529;
+        }
+        .btn-ghost:hover { color: #ece4d3; border-color: #4d4636; }
+
+        .wasm-badge {
+            background: #1f1c16; border: 1px solid #3a3529;
+            border-radius: 20px; padding: 4px 12px;
+            font-size: 11px; color: #c68a42; font-weight: 500;
+        }
+
+        .local-badge {
+            background: #1a1f14; border: 1px solid #2c3a26;
+            border-radius: 20px; padding: 4px 12px;
+            font-size: 11px; color: #5ba05b; font-weight: 500;
+        }
+
+        .cloud-badge {
+            background: #1f1c16; border: 1px solid #3a3529;
+            border-radius: 20px; padding: 4px 12px;
+            font-size: 11px; color: #d9a463; font-weight: 500;
+        }
+
+        /* Progress Bar */
+        .model-progress {
+            padding: 8px 20px;
+            display: none;
+        }
+        .model-progress.visible { display: block; }
+
+        .progress-label {
+            font-size: 11px; color: #6e675c;
+            display: flex; justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .progress-bar {
+            height: 3px; background: #1f1c16; border-radius: 2px; overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%; background: linear-gradient(90deg, #c68a42, #5ba05b);
+            border-radius: 2px; width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* Chat Area */
+        .chat-container {
+            flex: 1; overflow-y: auto;
+            padding: 20px;
+            display: flex; flex-direction: column; gap: 16px;
+        }
+        .chat-container::-webkit-scrollbar { width: 4px; }
+        .chat-container::-webkit-scrollbar-thumb { background: #3a3529; border-radius: 2px; }
+
+        .message {
+            display: flex; gap: 10px; max-width: 820px;
+            animation: fadeIn 0.2s ease;
+        }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+        .message.user { align-self: flex-end; flex-direction: row-reverse; }
+        .message.assistant { align-self: flex-start; }
+        .message.system-msg { align-self: center; }
+
+        .avatar {
+            width: 32px; height: 32px; border-radius: 9px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; flex-shrink: 0; margin-top: 2px;
+        }
+        .avatar.user-avatar { background: #2e3a44; color: #4a90a4; }
+        .avatar.ilija-avatar {
+            background: linear-gradient(135deg, #5a3f1c, #c68a42);
+            color: white; font-weight: 700; font-size: 12px;
+        }
+
+        .bubble {
+            padding: 10px 14px; border-radius: 14px;
+            font-size: 14px; line-height: 1.6;
+            max-width: 680px; word-break: break-word;
+        }
+        .message.user .bubble {
+            background: #2e3a44; color: #f0e6d6;
+            border-bottom-right-radius: 4px;
+        }
+        .message.assistant .bubble {
+            background: #201d16; color: #ece4d3;
+            border: 1px solid #3a3529; border-bottom-left-radius: 4px;
+        }
+        .message.system-msg .bubble {
+            background: #17150f; color: #4d4636;
+            font-size: 12px; border: 1px solid #2a261e;
+            border-radius: 20px; padding: 5px 14px;
+        }
+
+        .bubble pre {
+            background: #141209; border: 1px solid #3a3529;
+            border-radius: 8px; padding: 10px 12px;
+            overflow-x: auto; margin: 8px 0; font-size: 13px;
+        }
+        .bubble code { background: #141209; padding: 2px 5px; border-radius: 4px; font-size: 13px; }
+        .bubble pre code { background: transparent; padding: 0; }
+
+        .mode-indicator {
+            font-size: 10px; margin-top: 4px;
+            opacity: 0.5;
+        }
+        .mode-local { color: #5ba05b; }
+        .mode-cloud { color: #d9a463; }
+
+        /* Hinweis auf den Archiv-Eintrag, auf den sich die Antwort stuetzt.
+           Bewusst zurueckhaltend: Er soll den Weg zeigen, nicht draengen. */
+        .archiv-hinweis {
+            margin-top: 10px; padding-top: 8px;
+            border-top: 1px solid #3a3529;
+            font-size: 11px; line-height: 1.5; color: #9c9184;
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+        }
+        .archiv-knopf {
+            background: transparent; border: 1px solid #3a3529;
+            color: #5ba05b; border-radius: 6px;
+            padding: 3px 10px; font-size: 11px; cursor: pointer;
+            font-family: inherit; white-space: nowrap;
+        }
+        .archiv-knopf:hover:not(:disabled) { border-color: #5ba05b; background: #5ba05b14; }
+        .archiv-knopf:disabled { opacity: 0.4; cursor: default; }
+
+        .typing-indicator { display: flex; gap: 4px; padding: 12px 14px; align-items: center; }
+        .typing-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: #c68a42; animation: bounce 1.2s infinite;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+        /* Input Area */
+        .input-area {
+            background: #1f1c16; border-top: 1px solid #3a3529;
+            padding: 14px 20px; flex-shrink: 0;
+        }
+        .input-wrapper {
+            display: flex; gap: 10px; align-items: flex-end;
+            max-width: 820px; margin: 0 auto;
+        }
+        textarea {
+            flex: 1; background: #17150f; border: 1px solid #3a3529;
+            border-radius: 12px; color: #ece4d3;
+            padding: 10px 14px; font-size: 14px; font-family: inherit;
+            resize: none; outline: none;
+            min-height: 44px; max-height: 160px; line-height: 1.5;
+            transition: border-color 0.2s;
+        }
+        textarea:focus { border-color: #c68a42; }
+        textarea::placeholder { color: #4d4636; }
+
+        .send-btn {
+            width: 44px; height: 44px; border-radius: 12px;
+            background: #c68a42; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; transition: all 0.2s;
+        }
+        .send-btn:hover { background: #a8712f; transform: scale(1.05); }
+        .send-btn:disabled { background: #3a3529; cursor: not-allowed; transform: none; }
+        .send-btn svg { width: 18px; height: 18px; fill: white; }
+
+        .input-hint { font-size: 11px; color: #4d4636; text-align: center; margin-top: 6px; }
+
+        /* Woher die KI-Antworten kommen. Bewusst NICHT unter .input-hint
+           versteckt: Der Hinweis wird auf dem Handy am dringendsten
+           gebraucht, weil dort niemand nebenher eine Konsole aufmacht. */
+        /* EINE Zeile, antippbar. Der ausfuehrliche Text steht im Overlay.
+           Vorher stand hier der ganze Absatz — vier Zeilen, die dauerhaft
+           ein Viertel des Handybildschirms belegten und sich zwischen
+           Eingabefeld und Verlauf draengten. Ein Hinweis, der staendig im
+           Weg steht, wird ueberlesen; einer, den man antippt, wird gelesen. */
+        .ki-hinweis {
+            font-size: 11.5px; line-height: 1.4; text-align: center;
+            margin-top: 8px; padding: 6px 11px; border-radius: 8px;
+            border: 1px solid #2c2820; background: #1c1913; color: #8d8375;
+            cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .ki-hinweis:hover { border-color: #4a4335; color: #a89c8a; }
+        .ki-hinweis__mehr { color: #c68a42; margin-left: 8px; text-decoration: underline; }
+        #kiHinweisOverlay p { margin-bottom: 10px; }
+        #kiHinweisOverlay p:last-of-type { margin-bottom: 0; }
+        .ki-hinweis b { color: #c68a42; font-weight: 600; }
+        .ki-hinweis--fehlt {
+            border-color: #4a3d28; background: #c68a4212; color: #c2a878;
+        }
+
+        .modus-bar {
+            display: flex; gap: 0; justify-content: center;
+            margin: 0 auto 6px; width: fit-content;
+            background: #17150f; border-radius: 8px; padding: 2px;
+        }
+        .modus-btn {
+            padding: 4px 14px; border: none; border-radius: 6px;
+            font-size: 11px; cursor: pointer; background: transparent;
+            color: #6e675c; transition: all 0.15s; white-space: nowrap;
+        }
+        .modus-btn--active { background: #c68a42; color: white; }
+        .modus-btn--disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed; inset: 0;
+            background: rgba(15,15,19,0.95);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 16px; z-index: 100;
+        }
+        .loading-logo {
+            width: 64px; height: 64px;
+            background: linear-gradient(135deg, #c68a42, #d9a463);
+            border-radius: 20px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; font-weight: 700; color: white;
+            animation: glow 2s infinite;
+        }
+        @keyframes glow {
+            0%,100%{box-shadow:0 0 20px rgba(108,99,255,0.3)}
+            50%{box-shadow:0 0 40px rgba(108,99,255,0.7)}
+        }
+        .loading-text { font-size: 15px; color: #9c9184; }
+        .loading-sub { font-size: 12px; color: #4d4636; max-width: 340px; text-align: center; }
+
+        /* Privacy Modal */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.75);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 200; padding: 20px;
+        }
+        .modal-overlay.hidden { display: none; }
+        .modal {
+            background: #1f1c16; border: 1px solid #3a3529;
+            border-radius: 16px; padding: 28px;
+            max-width: 480px; width: 100%;
+        }
+        .modal-icon { font-size: 32px; margin-bottom: 12px; }
+        .modal h2 { font-size: 16px; font-weight: 700; color: #ece4d3; margin-bottom: 8px; }
+        .modal-body { font-size: 13px; color: #9c9184; line-height: 1.6; margin-bottom: 20px; }
+        .modal-warning {
+            background: #241a14; border: 1px solid #4a2a1e;
+            border-radius: 10px; padding: 12px 14px;
+            font-size: 12px; color: #c1442a; line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        .modal-confirm-wrapper {
+            display: flex; align-items: flex-start; gap: 10px;
+            margin-bottom: 20px;
+        }
+        .modal-confirm-wrapper input[type="checkbox"] {
+            margin-top: 2px; flex-shrink: 0;
+            width: 16px; height: 16px; cursor: pointer;
+            accent-color: #c68a42;
+        }
+        .modal-confirm-wrapper label {
+            font-size: 12px; color: #c9c0b0; line-height: 1.6; cursor: pointer;
+        }
+        .modal-confirm-wrapper label strong { color: #ece4d3; }
+        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; }
+        .privacy-indicator {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 11px; padding: 3px 10px; border-radius: 20px;
+            font-weight: 500;
+        }
+        .privacy-default {
+            background: #1a1f14; border: 1px solid #2c3a26; color: #5ba05b;
+        }
+        .privacy-shared {
+            background: #241a14; border: 1px solid #4a2a1e; color: #c1442a;
+        }
+
+        /* Netzwerk-Leiste */
+        .network-bar {
+            background: #141209;
+            border-bottom: 1px solid #1f1c16;
+            padding: 5px 20px;
+            display: flex; align-items: center; gap: 14px;
+            font-size: 11px; color: #4d4636;
+            flex-shrink: 0;
+        }
+        .net-item { display: flex; align-items: center; gap: 5px; }
+        .net-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: #3a3529;
+        }
+        .net-dot.active { background: #5ba05b; animation: pulse 2s infinite; }
+        .net-value { color: #6e675c; font-weight: 600; }
+        .net-peers-list {
+            margin-left: auto; display: flex; gap: 4px;
+        }
+        .peer-chip {
+            display: inline-flex; align-items: baseline; gap: 4px;
+            background: #1f1c16; border: 1px solid #3a3529;
+            border-radius: 10px; padding: 1px 7px;
+            font-size: 10px; color: #4d4636;
+        }
+        .peer-chip.compute { border-color: #33402a; color: #5ba05b; }
+        /* Nur ueber Relay erreichbar — gestrichelt, damit auf einen Blick
+           erkennbar ist, dass kein direkter WebRTC-Kanal steht. */
+        .peer-chip.relay { border-style: dashed; opacity: 0.75; }
+        .peer-chip .pname {
+            font-weight: 600; color: #9c9184;
+            max-width: 90px; overflow: hidden;
+            text-overflow: ellipsis; white-space: nowrap;
+        }
+        .peer-chip.compute .pname { color: #5ba05b; }
+        /* Peer-ID: monospace, damit Zeichen vergleichbar untereinander
+           stehen — sie dient der Identitaetspruefung. */
+        .peer-chip .pid {
+            font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+            font-size: 9px; color: #4d4636; letter-spacing: 0.3px;
+        }
+        .peer-chip .pid::before { content: "·"; margin-right: 3px; opacity: 0.6; }
+        .peer-chip.anon .pid::before { content: none; }
+        .peer-more { font-size: 10px; color: #4d4636; align-self: center; }
+
+        /* ── Mobile ──────────────────────────────────────────────────── */
+        /* Grundzustand des Mesh-Overlays, sobald toggleMeshOverlay() das
+           inline-display leert. Steht ABSICHTLICH hier, VOR der
+           Handy-Regel: Bei gleicher Gewichtung gewinnt die spaetere Regel,
+           also darf die Handy-Fassung danach kommen — und braucht dann kein
+           !important. Genau das war der Fehler vom 11.08.2026. */
+        #meshOverlay { display: block; }
+
+        @media (max-width: 640px) {
+            /* Header: Logo + Titel links, nur Mesh-Funk rechts */
+            .header { padding: 10px 12px; gap: 8px; }
+            .header h1 { font-size: 15px; }
+            .header-subtitle { display: none; }
+            .status-badge { padding: 4px 8px; font-size: 11px; }
+            .logo { width: 28px; font-size: 23px; }
+
+            /* Auf dem Handy zaehlt jeder Millimeter. Draussen bleiben nur
+               die zwei Dinge, die man im Ernstfall braucht: der Zustand
+               und der Notfall-Knopf. Archiv und Menue rutschen zusammen. */
+            .kopf-rechts { gap: 5px; }
+            .btn-notfall { padding: 7px 12px; font-size: 12.5px; }
+            .btn-menue { padding: 6px 9px; }
+            /* Der Archiv-Eintrag sitzt jetzt im Menue und braucht keine
+               Verkuerzung mehr — dort ist Platz fuer die volle Beschriftung. */
+            /* Menue als Blatt am unteren Rand statt als Zipfel oben rechts —
+               dort ist es mit dem Daumen erreichbar. */
+            .kopf-menue {
+                position: fixed; top: auto; bottom: 0; left: 0; right: 0;
+                margin: 0; min-width: 0; border-radius: 14px 14px 0 0;
+                padding: 10px 10px 18px;
+            }
+            .kopf-menue button { padding: 12px 14px; font-size: 14px; }
+
+            /* Netzwerkleiste: horizontal scrollbar */
+            .network-bar {
+                overflow-x: auto; white-space: nowrap;
+                -webkit-overflow-scrolling: touch;
+                flex-wrap: nowrap; gap: 10px;
+                padding: 5px 12px;
+            }
+            .net-peers-list { margin-left: 10px; }
+
+            /* Settings */
+            .local-bar { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+            input[type="password"] { width: 100%; }
+
+            /* Chat */
+            .chat-container { padding: 12px; gap: 12px; }
+            .bubble { font-size: 15px; padding: 10px 12px; }
+            .message { max-width: 100%; }
+
+            /* Eingabe */
+            .input-area { padding: 10px 12px; }
+            textarea { font-size: 16px; } /* verhindert Auto-Zoom auf iOS */
+            .send-btn { width: 48px; height: 48px; }
+            .input-hint { display: none; }
+            .modus-btn { padding: 6px 12px; font-size: 12px; }
+
+            /* Mesh-Overlay: Fullscreen Bottom-Sheet auf Handy */
+            /* Mesh-Funk auf dem Handy: BILDSCHIRMFUELLEND, kein Blatt von
+               unten.
+               Ein Blatt ist fuer eine kurze Aktionsliste gedacht. Das
+               Widget ist aber eine zweite Anwendung — vier Kanaele,
+               Peer-Liste, Namensfeld, eigener Verlauf, eigene Eingabe. Als
+               halbhohes Blatt sah man zwei Chats gleichzeitig, und beide
+               hatten zu wenig Platz; mit offener Tastatur blieb vom
+               Verlauf fast nichts.
+               Hoehe wie beim Hauptfenster dreistufig, damit die Tastatur
+               nicht die Eingabe verdeckt. */
+            #meshOverlay {
+                top: 0 !important; bottom: 0 !important;
+                left: 0 !important; right: 0 !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                height: 100vh; height: 100dvh; height: var(--sicht, 100dvh);
+                max-height: none !important;
+                border-radius: 0;
+                background: #1B1916;
+                box-shadow: none;
+                /* OHNE !important — das war am 11.08.2026 ein echter Fehler:
+                   !important in einer Stilvorlage schlaegt Inline-Stile,
+                   nicht umgekehrt. Dadurch wirkte das inline gesetzte
+                   display:none beim Schliessen nicht mehr, und unter 640 px
+                   Breite liess sich das Widget GAR NICHT mehr zumachen.
+                   Die Grundregel steht jetzt vorher, also gewinnt diese
+                   hier auch so — und inline schlaegt beide. */
+                display: flex; flex-direction: column;
+            }
+            #meshOverlay > div:first-child { /* Schließen-Knopf */
+                padding: 10px 14px 0;
+                flex-shrink: 0;
+            }
+            /* !important bei display, weil die Stilvorlage des Widgets
+               spaeter geladen wird und sonst gewinnt. Ohne sie blieb
+               #owlp-chat auf display:block — die Hoehe stimmte dann zwar
+               (flex:1 griff), aber das Kind darin stretchte nicht, und der
+               Verlauf blieb 54 px hoch. Gemessen am 11.08.2026. */
+            #meshLoading, #owlp-chat {
+                width: 100% !important;
+                border-radius: 0;
+            }
+            /* NUR der Chat wird zum Flex-Behaelter — nicht der Ladehinweis.
+               Ein gemeinsames "display:flex !important" hat #meshLoading
+               aus seinem display:none zurueckgeholt; der Kasten stand dann
+               unsichtbar leer da und nahm 418 px weg, die dem Verlauf
+               fehlten. hideLoading() setzt dort weiterhin display:none —
+               und inline verliert gegen !important. */
+            /* Ohne !important — hideLoading() leert das inline-display jetzt,
+               statt 'block' zu setzen. Damit greift diese Regel von selbst,
+               und showLoading() kann den Chat wieder verstecken. */
+            #owlp-chat {
+                flex: 1; min-height: 0;         /* darf schrumpfen */
+                display: flex; flex-direction: column;
+            }
+            /* Der Verlauf im Widget bekommt den Rest — statt einer festen
+               vh-Hoehe, die mit der Tastatur nicht mitgeht. */
+            /* Ohne !important beim display: Es gibt keine konkurrierende
+               Regel und nichts setzt es inline — geprueft am 12.08.2026.
+               Die uebrigen !important bleiben, weil die Stilvorlage des
+               Widgets dort feste Hoehen vorgibt, die hier weichen muessen. */
+            #owlp-chat .owlp-chat {
+                flex: 1 !important; min-height: 0 !important;
+                display: flex; flex-direction: column;
+                height: auto !important; max-height: none !important;
+            }
+            #owlp-chat .owlp-chat__log {
+                flex: 1 1 auto !important;
+                min-height: 0 !important; max-height: none !important;
+            }
+        }
+    </style>
+<script>
+    // Lokale Debug-Konsole — kein CDN, funktioniert vollstaendig offline.
+    // Oeffne http://192.168.137.1:8088?debug=1 auf dem Handy um Logs zu sehen.
+    if (new URLSearchParams(location.search).get('debug') === '1') {
+        var dbPanel = document.createElement('div');
+        dbPanel.style.cssText = 'position:fixed;bottom:0;left:0;right:0;height:45vh;' +
+            'background:rgba(0,0,0,0.93);color:#0f0;font-size:10px;font-family:monospace;' +
+            'overflow-y:auto;z-index:999999;padding:6px 8px;line-height:1.5;word-break:break-all;';
+        dbPanel.id = 'owlpDebug';
+        // Kopfzeile mit Peer-State-Button
+        var dbHeader = document.createElement('div');
+        dbHeader.style.cssText = 'color:#ff0;margin-bottom:4px;display:flex;gap:8px;align-items:center;';
+        dbHeader.innerHTML = '<b>OWLP Debug</b>'
+            + '<button onclick="fetch(\'signaling.php?action=debug\').then(r=>r.json()).then(d=>window.__dbLog(\'DEBUG-SERVER: \'+JSON.stringify(d),\'#4a90a4\'))" '
+            + 'style="font-size:9px;padding:1px 5px;cursor:pointer;">Server-State</button>'
+            + '<button onclick="if(window.IlijaNetwork){window.__dbLog(\'NET-STATE: \'+JSON.stringify(window.IlijaNetwork.getStats()),\'#4a90a4\')}" '
+            + 'style="font-size:9px;padding:1px 5px;cursor:pointer;">Net-State</button>'
+            + '<button onclick="document.getElementById(\'owlpDebug\').style.height=\'10vh\'" '
+            + 'style="font-size:9px;padding:1px 5px;cursor:pointer;">klein</button>';
+        dbPanel.appendChild(dbHeader);
+        document.body.appendChild(dbPanel);
+
+        window.__dbLog = function(msg, color) {
+            var line = document.createElement('div');
+            line.style.color = color || '#0f0';
+            var t = new Date().toTimeString().slice(0,8);
+            line.textContent = '[' + t + '] ' + msg;
+            dbPanel.appendChild(line);
+            dbPanel.scrollTop = dbPanel.scrollHeight;
+        };
+        var _ol = console.log.bind(console);
+        var _ow = console.warn.bind(console);
+        var _oe = console.error.bind(console);
+        console.log   = function() { _ol.apply(console,arguments);   window.__dbLog(Array.from(arguments).map(function(a){return typeof a==='object'?JSON.stringify(a):String(a);}).join(' ')); };
+        console.warn  = function() { _ow.apply(console,arguments);   window.__dbLog(Array.from(arguments).map(function(a){return typeof a==='object'?JSON.stringify(a):String(a);}).join(' '),'#ff0'); };
+        console.error = function() { _oe.apply(console,arguments);   window.__dbLog(Array.from(arguments).map(function(a){return typeof a==='object'?JSON.stringify(a):String(a);}).join(' '),'#c1442a'); };
+        window.__dbLog('Debug-Konsole bereit. URL: ' + location.href, '#4a90a4');
+    }
+</script>
+</head>
+<body>
+
+<!-- Privacy Opt-in Modal -->
+<div class="modal-overlay hidden" id="privacyModal">
+    <div class="modal">
+        <div class="modal-icon">🤖</div>
+        <h2>KI-Anfragen ans Netz weitergeben?</h2>
+        <div class="modal-body">
+            Diese Einstellung betrifft ausschließlich <strong>KI-Anfragen</strong> —
+            also den Text den du in das KI-Eingabefeld tippst.<br><br>
+            Wenn ein anderes Gerät im Netz ein stärkeres KI-Modell geladen hat,
+            kann es deine KI-Frage berechnen und die Antwort zurückschicken.
+        </div>
+        <div class="modal-warning">
+            ⚠️ Wenn du das aktivierst, wird der <strong>Text deiner KI-Frage</strong>
+            an ein anderes Gerät im lokalen Netz weitergegeben.
+            Dieses Gerät kann den Fragetext lesen.<br><br>
+            Hinweis: OWLP verschlüsselt generell keine Inhalte — auch
+            Chat-Nachrichten sind für alle Teilnehmer im selben Netz lesbar.
+        </div>
+        <div class="modal-confirm-wrapper">
+            <input type="checkbox" id="privacyConfirmCheck" onchange="onPrivacyCheckChange()">
+            <label for="privacyConfirmCheck">
+                Ja, meine <strong>KI-Fragen</strong> dürfen an ein anderes Gerät
+                im lokalen Netz weitergegeben werden, um dessen Rechenleistung zu nutzen.
+            </label>
+        </div>
+        <div class="modal-buttons">
+            <button class="btn btn-ghost" onclick="cancelPrivacyOptIn()">Abbrechen</button>
+            <button class="btn btn-primary" id="privacyConfirmBtn" onclick="confirmPrivacyOptIn()" disabled>
+                Aktivieren
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-logo">I</div>
+    <div class="loading-text" id="loadingText">WebAssembly wird geladen...</div>
+    <div class="loading-sub" id="loadingSub">Kernel wird initialisiert</div>
+    <div class="wasm-badge">⚡ Powered by WebAssembly</div>
+</div>
+
+<!-- Header -->
+<div class="header">
+    <div class="header-left">
+        <!-- Dieselbe Eule wie auf welcome.html. Bewusst das Emoji und keine
+             gezeichnete Fassung: Startseite und Anwendung sollen dasselbe
+             Zeichen tragen. -->
+        <div class="logo">🦉</div>
+        <div>
+            <h1>Ilija</h1>
+            <div class="header-subtitle">Eulennetzwerk · läuft in deinem Browser</div>
+        </div>
+    </div>
+    <div class="kopf-rechts">
+        <!-- EIN Statusanzeiger statt fuenf Pillen. Was taeglich zaehlt,
+             steht draussen; alles Seltene liegt im Menue. -->
+        <div class="status-badge">
+            <div class="status-dot loading" id="statusDot"></div>
+            <span id="statusText">Wird geladen...</span>
+        </div>
+        <!-- Das Merkblatt steht IMMER zur Verfuegung — es braucht weder
+             Modell noch Archiv noch Netz. Es ist die unterste Ebene, die
+             auch dann noch traegt, wenn alles andere ausfaellt.
+             Als EINZIGES Element der Seite gefuellt statt nur umrandet:
+             Deshalb findet man es, ohne zu suchen. -->
+        <button class="btn-notfall" onclick="oeffneMerkblatt()">◈ Notfall</button>
+        <!-- Mesh-Funk steht draussen: Miteinander reden ist die taegliche
+             Aufgabe dieses Programms. Nachschlagen im Archiv ist die
+             seltenere und wandert deshalb ins Menue. -->
+        <button class="btn btn-ghost" onclick="toggleMeshOverlay()">💬 Mesh-Funk</button>
+        <button class="btn-menue" onclick="toggleKopfMenue(event)"
+                title="Archiv, Verlauf löschen">⋯</button>
+        <div class="kopf-menue" id="kopfMenue">
+            <!-- Erscheint erst, wenn ein Archiv wirklich antwortet (siehe
+                 zeigeArchivKnopf). Ein toter Eintrag waere schlimmer als
+                 keiner: Auf der gehosteten Instanz gibt es kein kiwix. -->
+            <button id="btnArchiv" onclick="toggleKopfMenue();oeffneArchiv()"
+                    style="display:none;">📖 Archiv durchsuchen</button>
+            <button onclick="toggleKopfMenue();clearChat()">🗑 Verlauf löschen</button>
+            <div class="kopf-menue-trenner"></div>
+            <div class="kopf-menue-info">
+                <span class="wasm-badge">⚡ WebAssembly</span>
+                <span id="modeBadge" class="local-badge">🖥️ Lokal</span>
+            </div>
+            <!-- Der Zaehler bleibt im DOM (updateComputeCounter schreibt
+                 hinein) — er steht nur nicht mehr in der Kopfzeile, wo er
+                 mit dem Netz-Zaehler eine Zeile tiefer doppelt war. -->
+            <div class="kopf-menue-info" id="computeCounter"
+                 title="Anonyme Knoten mit Rechenleistung im Netz">
+                <span class="compute-punkt" id="computeDot"></span>
+                <span id="computeCount">0</span>
+                <span class="leise">Rechenknoten im Netz</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Netzwerk-Statusleiste -->
+<div class="network-bar" id="networkBar">
+    <div class="net-item">
+        <div class="net-dot" id="netDot"></div>
+        <span id="netStatus">Verbinde mit Netz...</span>
+    </div>
+    <div class="net-item">
+        Knoten: <span class="net-value" id="netPeers">0</span>
+    </div>
+    <div class="net-item">
+        Compute: <span class="net-value" id="netCompute">0</span>
+    </div>
+    <div class="net-item" id="myNodeId" style="display:none;">
+        ID: <span class="net-value" id="netMyId">—</span>
+    </div>
+    <div class="net-peers-list" id="netPeersList"></div>
+    <div style="margin-left:auto;">
+        <span class="privacy-indicator privacy-default" id="privacyBadge"
+              title="Klicken um zu aktivieren / deaktivieren"
+              onclick="togglePrivateSharing()"
+              style="cursor:pointer;">
+            🔒 KI-Anfragen bleiben lokal
+        </span>
+    </div>
+</div>
+
+<!-- Settings Panel -->
+<div class="settings-panel">
+
+    <!-- Pi-KI-Status (ersetzt WebLLM-Ladebutton).
+         Wird auf der gehosteten Instanz ausgeblendet — dort gibt es nach
+         Entwurf keinen lokalen Pi (siehe PI_MOEGLICH in setReady). -->
+    <!-- Die eigene KI-Statuszeile ist am 11.08.2026 entfallen. Sie zeigte
+         dasselbe wie die Pille in der Kopfzeile — und widersprach ihr,
+         weil dort eine CSS-Klasse benutzt wurde, die es nicht gab. Eine
+         Anzeige kann nicht mit sich selbst uneins sein; zwei schon.
+         Der Langtext steckt jetzt im Tooltip der Pille, siehe
+         setzeKiStatus(). -->
+
+</div>
+
+<!-- Chat Area -->
+<div class="chat-container" id="chatContainer"></div>
+
+<!-- Input Area -->
+<div class="input-area">
+    <div class="input-wrapper">
+        <textarea
+            id="userInput"
+            placeholder="Schreib Ilija etwas..."
+            rows="1"
+            onkeydown="handleKeyDown(event)"
+            oninput="autoResize(this)"
+            disabled
+        ></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+            <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+    </div>
+    <div class="modus-bar">
+        <button class="modus-btn" id="btnSchnell" onclick="setModus('schnell')">🔍 Schnellsuche</button>
+        <button class="modus-btn modus-btn--active" id="btnKI" onclick="setModus('ki')">🤖 KI-Assistent</button>
+    </div>
+    <div class="ki-hinweis" id="kiHinweis" onclick="oeffneKiHinweis()" hidden></div>
+    <div class="input-hint">Enter zum Senden · Shift+Enter für neue Zeile</div>
+</div>
+
+<!-- Pi-Version: Netzwerk + Pi-KI-Anbindung -->
+<script type="module">
+    // Kein WebLLM — KI-Modell läuft auf dem Pi über llama.cpp
+    // Pi-Admin-API: http://[Pi-IP]:8090
+    // Pi-LLM-API:   http://[Pi-IP]:8080/v1 (llama.cpp OpenAI-kompatibel)
+
+    // network.js als Modul laden und global verfügbar machen.
+    // WICHTIG: Dieses Modul-Script ist immer "defer" und läuft NACH dem
+    // klassischen <script> darunter. joinNetwork() darf erst hier aufgerufen
+    // werden, weil window.IlijaNetwork vorher noch undefined ist.
+    try {
+        // Krypto-Bibliothek zuerst: identity.js braucht window.nacl, und
+        // network.js zieht identity.js beim Import mit. Der Browser gibt
+        // seine eigene Krypto (crypto.subtle) nur ueber HTTPS frei — OWLP
+        // laeuft aber meist ueber http://192.168.x.x, deshalb diese hier.
+        if (!window.nacl) {
+            await new Promise((fertig, fehler) => {
+                const s = document.createElement('script');
+                s.src = 'nacl-fast.js';
+                s.onload = fertig;
+                s.onerror = () => fehler(new Error('nacl-fast.js nicht ladbar'));
+                document.head.appendChild(s);
+            });
+        }
+        // Versions-Suffix erzwingt nach einem Update das Neuladen des Moduls.
+        // Chrome haelt dynamisch importierte Module teils auch dann fest,
+        // wenn der Server "no-store" schickt — dann liefe das Geraet nach
+        // einem Update weiter mit der alten network.js. Bei jeder Aenderung
+        // an network.js hochzaehlen.
+        const NET_VERSION = '20260901a';
+        const { default: net } = await import('./network.js?v=' + NET_VERSION);
+        window.IlijaNetwork = net;
+        // Jetzt dem P2P-Netz beitreten (klassisches Script hat setReady()
+        // bereits ausgeführt, aber joinNetwork() damals übersprungen)
+        if (typeof joinNetwork === 'function') {
+            window.__ilijaJoinPromise = joinNetwork();
+        }
+    } catch(e) {
+        console.warn('Netzwerk-Modul nicht geladen:', e.message);
+    }
+</script>
+
+<script>
+    let pyodide      = null;
+    let isReady      = false;
+    let isSending    = false;
+    let cloudMode    = false;
+    let piReady          = false;   // true once checkPiStatus() confirms llama-server is reachable
+    let schnellsucheAktiv = false;  // true = Wikipedia-Extraktion ohne LLM
+    let piHistory    = [];      // lightweight in-memory chat history (no pyodide/kernel.py in Pi mode)
+    let letzteAntwortMitKontext = false;  // war die letzte sendViaPi()-Antwort RAG-gestuetzt?
+    // Der Artikel, auf den sich die letzte KI-Antwort gestuetzt hat — damit
+    // der Nutzer ihn woertlich nachlesen und die Zusammenfassung pruefen kann.
+    let letzterArtikel = null;            // { titel, text } oder null
+    // Kam der Artikel aus NOTFALL_ZUORDNUNG? Dann ist der Hinweis auf den
+    // Volltext dringlicher formuliert — dort steht die vollstaendige
+    // Anleitung, waehrend die Modell-Zusammenfassung Schritte weglassen kann.
+    let letzterNotfall = false;
+    // Stammte der gemerkte Artikel aus einem freien Archiv? Wird beim
+    // Anlegen festgehalten, damit der Hinweis nicht spaeter etwas anderes
+    // behauptet als die Antwort darueber.
+    let letzterArtikelUnbestaetigt = false;
+    let letzteAntwortMedizinArchiv = false; // kam der Kontext aus dem Medizin-Archiv?
+    // Kam der Kontext aus einem selbst hinzugefuegten Archiv? Dann ist die
+    // Antwort UNBESTAETIGT und muss auch so aussehen. Diese Kennzeichnung
+    // ist der Preis dafuer, dass eigene Archive ueberhaupt erlaubt sind.
+    let letzteAntwortFreiesArchiv = false;
+    let currentCloudProvider = 'anthropic';
+
+    const API_KEYS = {
+        anthropic: localStorage.getItem('ilija_key_anthropic') || '',
+        openai:    localStorage.getItem('ilija_key_openai')    || '',
+        google:    localStorage.getItem('ilija_key_google')    || ''
+    };
+
+    // Pi-Version: kein API-Key, kein Pyodide, keine Cloud
+    // KI-Anfragen gehen direkt an llama.cpp auf dem Pi (Port 8080)
+
+    const _host = window.location.hostname;
+    // Als DATEI geoeffnet (file://) ist hostname leer — dann entsteht
+    // "http://:8081", und jede Abfrage scheitert: kein Archiv, keine KI,
+    // kein Netz. Die Seite sieht dann kaputt aus, ohne zu sagen warum.
+    // Wer das Paket entpackt und index.html doppelklickt, landet genau hier.
+    const ALS_DATEI_GEOEFFNET = window.location.protocol === 'file:';
+    const PI_LLM_URL        = `http://${_host}:8080/v1/chat/completions`;
+    const PI_LLM_HEALTH_URL = `http://${_host}:8080/health`;
+    const PI_ADMIN_URL      = `http://${_host}:8090`;
+    const KIWIX_URL         = `http://${_host}:8081`;
+    const KIWIX_MED_URL     = `http://${_host}:8082`;
+    // Freie Archive: alles, was der Nutzer selbst nach wissen/ gelegt hat
+    // (Appropedia, Wikibooks, Fachwissen …). Bewusst ein eigener Dienst und
+    // ein eigenes Kennzeichen — siehe Kommentar bei der Suche unten.
+    const KIWIX_FREI_URL    = `http://${_host}:8083`;
+
+    // --- Fernarchiv ueber den Vermittler (tunnel.php) ---------------------
+    //
+    // Ein Heimknoten hinter DS-Lite hat keine eingehende Erreichbarkeit, und
+    // eine HTTPS-Seite duerfte sein http://<ip>:8081 ohnehin nicht abrufen
+    // (Mixed Content). Deshalb kommt hier ein ZWEITER Abrufweg dazu: Die
+    // Frage wird beim Vermittler abgelegt, der Heimknoten holt sie sich,
+    // antwortet, und die Antwort liegt als statische Datei bereit.
+    //
+    // WICHTIG -- was hier NICHT passiert: Es wird keine zweite Auswahl-Logik
+    // gebaut. `titelGuete`, `kuerzeUmTreffer`, `NOTFALL_ZUORDNUNG` und die
+    // Archivwahl bleiben unveraendert und wissen von alledem nichts. Sie
+    // reichen nur eine `basisUrl` weiter, und die kann jetzt auch
+    // `tunnel:allgemein` heissen. Genau drei Stellen kennen den Unterschied:
+    // pruefeKiwix, sucheKiwix, holeArtikelText.
+    //
+    // Der Grund ist Bug 8, 10 und 26: zwei Umsetzungen derselben Sache
+    // laufen auseinander, sobald nur eine gepflegt wird. Ein zweiter
+    // Transport ist billig, eine zweite Auswahl-Logik waere teuer und
+    // gefaehrlich.
+    //
+    // IMMER die eigene Herkunft, nie eine fest eingetragene Adresse.
+    //
+    // Der Tunnel ist eine Eigenschaft des Servers, der DIESE Seite
+    // ausgeliefert hat: Wer die Seite von IONOS geladen hat, kann IONOS auch
+    // fragen. Wer sie vom Stick geladen hat, hat den Stick -- und der hat
+    // sein Archiv im Haus.
+    //
+    // Ein hier fest eingetragenes innobytix-it.de haette bedeutet, dass jeder
+    // Knoten nach Hause telefoniert, sobald sein eigenes Archiv fehlt. Das
+    // waere das Gegenteil des Entwurfs (ETHOS: kein Gerät ist Mittelpunkt)
+    // und es waere nicht abschaltbar, weil es im Code steht.
+    //
+    // Gibt es dort kein tunnel.php, antwortet der Server 404 und der Weg
+    // meldet sich sofort als nicht vorhanden -- ohne Wartezeit.
+    const TUNNEL_BASIS = ALS_DATEI_GEOEFFNET ? null : '.';
+    const TUNNEL_ALLGEMEIN = 'tunnel:allgemein';
+    const TUNNEL_MEDIZIN   = 'tunnel:medizin';
+
+    // Ein lokaler Pi ist nur erreichbar, wenn die Seite selbst ueber http
+    // ausgeliefert wird. Auf einer HTTPS-Seite blockiert der Browser jede
+    // Anfrage an http://...:8080 als Mixed Content — und dort gibt es nach
+    // Entwurf auch keinen: Die gehostete Instanz haelt bewusst kein eigenes
+    // Modell vor, sondern nutzt die Modelle der verbundenen lokalen Knoten
+    // (Netz-Delegation, Schritt 3 in sendViaLocal). Sie traegt damit weder
+    // Rechenlast noch Modell-Bandbreite.
+    const PI_MOEGLICH = window.location.protocol !== 'https:';
+
+    // --- Init ---
+
+    async function initPyodide() {
+        // Pi-Version: kein Pyodide, kein WebLLM-Download
+        // Stattdessen: Pi-Verbindung prüfen und UI fertig schalten
+        setLoadingText('Verbinde mit lokalem Netz...', 'OWLP-Netz beitreten');
+        setReady();
+    }
+
+    // EINE Anzeige fuer den KI-Zustand, nicht zwei.
+    //
+    // Bis 11.08.2026 gab es beides: die Pille in der Kopfzeile und eine
+    // eigene Zeile darunter. Beide wurden von DIESER Funktion geschrieben —
+    // und widersprachen sich trotzdem, weil die Kopfzeile die Klasse
+    // "status-dot active" bekam, die es im CSS nie gab. Also griff der
+    // Grundzustand, und der ist rot. Ergebnis: oben rot "KI-Knoten",
+    // darunter gruen "KI-Knoten bereit".
+    //
+    // Zwei Anzeigen fuer dieselbe Sache koennen nur auseinanderlaufen.
+    // Deshalb jetzt eine — mit dem Kurztext sichtbar und der Begruendung
+    // im Tooltip.
+    function setzeKiStatus(zustand, kurz, lang) {
+        const punkt = document.getElementById('statusDot');
+        const text  = document.getElementById('statusText');
+        if (!punkt || !text) return;
+        punkt.className = 'status-dot ' + zustand;   // ready | loading | (leer = rot)
+        text.textContent = kurz;
+        const pille = punkt.parentElement;
+        if (pille) pille.title = lang || kurz;
+        // Der Hinweis ueber dem Eingabefeld haengt am selben Zustand.
+        // Hier statt in checkPiStatus(), weil JEDER Statuswechsel durch
+        // diese Funktion laeuft — auch der Verlust des lokalen Modells.
+        aktualisiereKiHinweis();
+    }
+
+    async function checkPiStatus() {
+        // Direkter Health-Check gegen llama-server (Port 8080).
+        try {
+            await fetch(PI_LLM_HEALTH_URL, { signal: AbortSignal.timeout(2000) });
+            piReady = true;
+
+            // Modellgröße prüfen — Netz-Sharing (compute) nur ab 7B.
+            // Kleinere Modelle halluzinieren trotz RAG zu stark; in einer Krise
+            // ist keine Antwort sicherer als eine falsche.
+            let grossGenug = false;
+            let modellName = '';
+            try {
+                const modRes = await fetch(
+                    PI_LLM_URL.replace('chat/completions', 'models'),
+                    { signal: AbortSignal.timeout(2000) }
+                );
+                const modData = await modRes.json();
+                const eintrag = modData.data?.[0] || {};
+                const roherName = eintrag.id || '';
+                // Nur Dateiname ohne Pfad, ohne Erweiterung
+                modellName = roherName.split(/[/\\]/).pop().replace(/\.[^.]+$/, '') || roherName;
+
+                // Zuerst die GEMESSENE Groesse, erst danach der Dateiname.
+                //
+                // llama-server liefert unter meta.n_params die echte
+                // Parameterzahl (fuer Mistral-7B: 7 248 023 552). Bis
+                // 09.08.2026 wertete OWLP nur den Dateinamen aus — fuer eine
+                // Entscheidung, die CLAUDE.md ausdruecklich als
+                // Sicherheitsentscheidung fuehrt ("in einer Krise ist keine
+                // Antwort sicherer als eine falsche").
+                //
+                // Die Gefahr liegt in einer Richtung: Ein umbenanntes
+                // "tiny-8B.gguf" mit 1B Parametern haette die Schwelle
+                // genommen und sich dem ganzen Netz als Rechenknoten
+                // angeboten. Umgekehrt ist der Namensweg harmlos — wer die
+                // Groesse aus dem Namen entfernt, faellt auf 0 und bleibt
+                // lokal.
+                //
+                // Der Name bleibt als Rueckfall fuer Server, die n_params
+                // nicht melden. Er ist eine Vermutung, keine Messung.
+                const gemessen = Number(eintrag.meta?.n_params) || 0;
+                let groesse, quelle;
+                if (gemessen > 0) {
+                    groesse = gemessen / 1e9;
+                    quelle  = 'gemessen';
+                } else {
+                    const treffer = [...modellName.matchAll(/(\d+(?:\.\d+)?)\s*[Bb]/gi)];
+                    groesse = treffer.length ? parseFloat(treffer[treffer.length - 1][1]) : 0;
+                    quelle  = treffer.length ? 'aus dem Dateinamen geraten' : 'unbekannt';
+                }
+                grossGenug = groesse >= 7;
+                console.log(`[Ilija] Modell ${modellName}: ${groesse.toFixed(1)}B (${quelle})` +
+                            ` → ${grossGenug ? 'teilt sich dem Netz' : 'bleibt lokal'}`);
+            } catch(e) { /* /v1/models nicht erreichbar → bleibt false (sichere Seite) */ }
+
+            if (grossGenug) {
+                setzeKiStatus('ready', 'KI bereit',
+                    modellName ? `${modellName} — steht auch dem Netz zur Verfügung`
+                               : 'KI-Knoten bereit');
+            } else {
+                // Ocker statt gruen: laeuft, aber nicht fuer alle. Die
+                // 7B-Schwelle ist eine Sicherheitsentscheidung (siehe oben),
+                // und der Nutzer soll sehen, dass sein Knoten nichts beitraegt.
+                setzeKiStatus('loading', 'KI bereit · nur lokal',
+                    modellName
+                        ? `${modellName} ist zu klein, um für andere zu rechnen `
+                          + `(mind. 7B). Lokal voll nutzbar.`
+                        : 'Modellgröße unbekannt — mind. 7B nötig, um für andere zu rechnen. '
+                          + 'Lokal voll nutzbar.');
+            }
+
+            if (window.IlijaNetwork) {
+                if (grossGenug) {
+                    // Compute-Anfragen anderer Knoten beantworten
+                    window.IlijaNetwork.onComputeRequest = async (task) => {
+                        const prompt = task.prompt
+                            || task.messages?.find(m => m.role === 'user')?.content
+                            || '';
+                        if (!prompt) throw new Error('Kein Prompt übergeben');
+                        return await sendViaPi(prompt, { noHistory: true });
+                    };
+                    if (window.IlijaNetwork.updateCapabilities) {
+                        window.IlijaNetwork.updateCapabilities(['compute', 'viewer']);
+                    }
+                } else {
+                    // Kleines Modell: nicht als KI-Knoten im Netz anbieten
+                    window.IlijaNetwork.onComputeRequest = null;
+                    if (window.IlijaNetwork.updateCapabilities) {
+                        window.IlijaNetwork.updateCapabilities(['viewer']);
+                    }
+                }
+            }
+        } catch (e) {
+            piReady = false;
+            setzeKiStatus('', 'Keine KI',
+                'Kein KI-Knoten erreichbar — Chat und Notfall-Merkblatt funktionieren trotzdem.');
+        }
+        updateSendButtonState();
+    }
+
+    function setReady() {
+        document.getElementById('loadingOverlay').style.display = 'none';
+        document.getElementById('userInput').disabled = false;
+        isReady = true;
+
+        if (ALS_DATEI_GEOEFFNET) {
+            // Zuerst und deutlich: Ohne Server kann nichts davon gehen, und
+            // eine Seite, die kaputt aussieht ohne zu sagen warum, schickt
+            // Leute in die Irre.
+            addSystemMessage(
+                '⚠️ Diese Seite wurde als Datei geöffnet. So erreicht sie weder ' +
+                'KI noch Archiv noch das Netz — alles bleibt leer. ' +
+                'Starte stattdessen START.bat (Windows) bzw. START.sh (Linux/Mac); ' +
+                'OWLP öffnet sich dann von selbst über den lokalen Server.');
+        }
+        addSystemMessage('Ilija bereit. 🔵 Lokales OWLP-Netz.');
+
+        if (PI_MOEGLICH) {
+            setzeKiStatus('loading', 'Prüfe KI…', 'Suche einen KI-Knoten im lokalen Netz');
+            addSystemMessage('KI-Antworten kommen vom KI-Knoten im lokalen Netz — kein Internet nötig.');
+
+            // Pi-Status prüfen und alle 30s wiederholen
+            checkPiStatus();
+            setInterval(checkPiStatus, 30000);
+
+            // Archivtiefe messen und ehrlich melden. Ein Archiv, das nur
+            // Einleitungen enthaelt, sieht im Betrieb genauso aus wie ein
+            // vollstaendiges — es liefert Treffer, es liefert Kennzeichen,
+            // und es liefert bei "Blutstillung" 559 Zeichen Begriffserklaerung
+            // statt der Massnahme. Der Nutzer muss das VORHER wissen, nicht
+            // im Notfall.
+            // Die eigentliche Sicherheitsfrage lautet nicht "welches Archiv
+            // ist installiert", sondern: FINDET Ilija jetzt gerade einen
+            // brauchbaren Notfallartikel? Das ist nicht dasselbe — eine
+            // Datei kann geloescht, eine Platte abgesteckt sein, und
+            // umgekehrt liefert auch die grosse Wikipedia "Blutstillung"
+            // mit 4812 Zeichen, ganz ohne Medizin-Archiv.
+            //
+            // Deshalb wird gemessen statt abgeleitet: eine echte Abfrage
+            // ueber denselben Weg, den eine Notfallfrage nimmt.
+            (async () => {
+                const probe = await holeWikipediaKontext('schlagader gerissen');
+                const laenge = probe && probe[0] ? probe[0].text.length : 0;
+                if (laenge >= NOTFALL_MIN_LAENGE) return;
+                addSystemMessage(
+                    '⚠️ Keine Notfall-Anleitungen im Archiv erreichbar. Fragen wie ' +
+                    '„starke Blutung" oder „bewusstlos" kann ich dann nur raten — ' +
+                    'und Geratenes ist hier gefährlich. ' +
+                    'Benutze in diesem Fall den Knopf „🆘 Notfall" oben: fester Text, ' +
+                    'geprüft, ohne KI. Und prüfe, ob die Wikipedia-Archive vorhanden ' +
+                    'und erreichbar sind.');
+            })();
+
+            (async () => {
+                const da = await pruefeKiwix(KIWIX_URL);
+                if (!da) return;
+                const tiefe = await pruefeArchivTiefe(KIWIX_URL);
+                if (!tiefe.voll && tiefe.zeichen > 0) {
+                    addSystemMessage(
+                        '⚠️ Das geladene Wikipedia-Archiv enthält nur Artikel-Einleitungen ' +
+                        `(Stichprobe „Erste Hilfe": ${tiefe.zeichen} Zeichen statt über 25.000). ` +
+                        'Für Nachschlagefragen reicht das. Für Notfall-Anleitungen NICHT — ' +
+                        'dort fehlt genau der Teil, der die Maßnahme beschreibt. ' +
+                        'Empfohlen: wikipedia_de_all_nopic (14,6 GB).');
+                }
+            })();
+        } else {
+            // Gehostete Instanz: kein eigenes Modell, also auch keine
+            // Pi-Statuszeile — sie koennte hier nie gruen werden. Der
+            // richtige Anzeiger ist der Compute-Zaehler in der Kopfzeile.
+            setzeKiStatus('ready', 'Netz',
+                'Diese Seite rechnet nicht selbst — KI-Antworten kommen von '
+                + 'verbundenen Knoten im Netz.');
+            addSystemMessage('KI-Antworten kommen von verbundenen Knoten im Netz — diese Seite rechnet selbst nicht.');
+            updateSendButtonState();
+        }
+
+        // Archiv-Knopf einblenden, sobald ein Archiv antwortet. Der
+        // wiederholte Versuch ist noetig, weil ein 14-GB-Archiv langsamer
+        // oeffnet als diese Seite laedt (derselbe Grund wie bei Bug 12).
+        //
+        // Steht BEWUSST hinter dem if/else und nicht mehr darin: Bis zum
+        // 13.08.2026 lief das nur im PI_MOEGLICH-Zweig, also nie auf der
+        // gehosteten HTTPS-Seite. Dort blieb `archivGeprueft` deshalb
+        // dauerhaft false — und der Hinweis ueber dem Eingabefeld bot
+        // weiter die Schnellsuche als Ausweg an, obwohl sie dort
+        // grundsaetzlich nichts findet. Die Pruefung MUSS auch dort
+        // laufen; sie kostet nichts und ihr Ergebnis ist "kein Archiv",
+        // was genau die Auskunft ist, die gebraucht wird.
+        zeigeArchivKnopf();
+        setInterval(zeigeArchivKnopf, 30000);
+
+        // joinNetwork() wird im <script type="module"> oben aufgerufen,
+        // nachdem window.IlijaNetwork gesetzt wurde (Race Condition vermeiden).
+
+        // Gespeicherte Privacy-Einstellung wiederherstellen
+        if (localStorage.getItem('ilija_private_sharing') === '1') {
+            confirmPrivacyOptIn();
+        }
+    }
+
+    async function joinNetwork() {
+        if (!window.IlijaNetwork) {
+            document.getElementById('netStatus').textContent = 'Nur lokal (kein PHP-Server)';
+            return false;
+        }
+        try {
+            const myId = await window.IlijaNetwork.join(
+                ['viewer'],        // Capabilities — wird 'compute' sobald Modell geladen
+                handlePeerMessage,
+                updateNetworkUI
+            );
+            document.getElementById('netDot').classList.add('active');
+            document.getElementById('netStatus').textContent = 'Im Netz';
+            document.getElementById('netMyId').style.display = 'flex';
+            document.getElementById('netMyId').textContent = myId.slice(0,8);
+            return true;
+        } catch(e) {
+            console.error('[Ilija Network] join() fehlgeschlagen:', e.message, e);
+            document.getElementById('netStatus').textContent = 'Offline (kein Signaling-Server)';
+            return false;
+        }
+    }
+
+    function handlePeerMessage(peerId, msg) {
+        // Eingehende P2P-Nachrichten verarbeiten
+        if (msg.type === 'compute_result') return; // wird von requestCompute() behandelt
+        console.log('[P2P] Nachricht von', peerId.slice(0,8), msg);
+    }
+
+    /**
+     * Sagt staendig, woher KI-Antworten kommen — und was gerade fehlt.
+     *
+     * Der Anlass: Auf der oeffentlichen Seite erfuhr ein Besucher erst NACH
+     * seiner ersten Frage, dass gerade kein Knoten rechnet. Das las sich wie
+     * ein Defekt, war aber der Normalzustand eines Netzes ohne
+     * leistungsfaehiges Geraet. Wer zum ersten Mal hier ist, soll das VORHER
+     * wissen und nicht auf eine Antwort warten, die nie kommt.
+     *
+     * Die Zeitangabe ist gemessen, nicht geschaetzt: Mistral-7B auf einem
+     * i7-1165G7 (4 Kerne, ohne Grafikkarte) braucht mit Wikipedia-Kontext
+     * 40 bis 170 Sekunden. Eine Wartezeit, die man kennt, ist Geduld —
+     * eine, die man nicht kennt, ist ein Absturz.
+     */
+    // Der ausfuehrliche Text zum aktuellen Zustand - gezeigt im Overlay.
+    let kiHinweisLang = '';
+
+    function aktualisiereKiHinweis() {
+        const el = document.getElementById('kiHinweis');
+        if (!el) return;
+        const rechner = window.IlijaNetwork?.getStats()?.compute_nodes || 0;
+
+        // Archivlage defensiv lesen: archivVerfuegbar wird erst spaeter im
+        // Ladevorgang gefuellt, und ein Zugriff davor waere ein ReferenceError
+        // (temporale tote Zone). null heisst "noch nicht bekannt" — dann
+        // schweigen wir darueber, statt etwas Falsches zu behaupten.
+        let archivDa = null;   // null = noch nicht nachgesehen
+        try { if (archivGeprueft) archivDa = archivVerfuegbar.length > 0; }
+        catch (_) { archivDa = null; }
+        const ohneArchiv = archivDa === false
+            ? ' Ein Wikipedia-Archiv ist auf <b>diesem</b> Gerät nicht erreichbar — '
+              + 'die Schnellsuche findet hier nichts. Antworten des KI-Assistenten '
+              + 'können trotzdem Archivbezug haben, wenn das rechnende Gerät eines hat.'
+            : '';
+
+        let kurz, lang, fehlt = false;
+        if (piReady) {
+            kurz = '🤖 KI läuft auf diesem Gerät';
+            lang = '<p>Die KI läuft auf <b>diesem Gerät</b> — deine Fragen verlassen '
+                 + 'es nicht.</p>'
+                 + '<p>Eine Antwort mit Archivbezug kann <b>ein bis zwei Minuten</b> '
+                 + 'dauern. Das ist normal: Ein Rechner ist kein Rechenzentrum.</p>';
+        } else if (rechner > 0) {
+            const g = rechner + (rechner === 1 ? ' Gerät' : ' Geräten');
+            kurz = '🤖 KI-Antworten kommen von ' + g + ' im Netz';
+            lang = '<p>KI-Antworten kommen von <b>' + g + '</b> im Netz — diese Seite '
+                 + 'rechnet selbst nicht.</p>'
+                 + '<p>Je nach Gerät dauert eine Antwort <b>ein bis zwei Minuten</b>.</p>';
+        } else {
+            fehlt = true;
+            kurz = '⚠ Gerade stellt kein Gerät im Netz KI bereit';
+            // Die Schnellsuche NUR dann als Ausweg nennen, wenn hier auch ein
+            // Archiv liegt. Sonst schickt der Hinweis den Nutzer ausgerechnet
+            // in den zweiten Weg, der ebenfalls nichts liefert.
+            const geht = archivDa === false
+                ? 'Chat und das <b>Notfall-Merkblatt</b>'
+                : '<b>Schnellsuche</b>, Chat und das <b>Notfall-Merkblatt</b>';
+            lang = '<p>Gerade stellt <b>kein Gerät im Netz</b> KI bereit.</p>'
+                 + '<p>KI-Antworten brauchen ein leistungsfähiges Gerät — einen Rechner, '
+                 + 'einen Pi oder einen Genesis-Stick mit Modell —, das sich dem Netz '
+                 + 'anbietet.</p>'
+                 + '<p>' + geht + ' funktionieren auch ohne.</p>';
+        }
+        kiHinweisLang = lang + ohneArchiv;
+        el.innerHTML = '<span>' + kurz + '</span>'
+                     + '<span class="ki-hinweis__mehr">Was heißt das?</span>';
+        el.classList.toggle('ki-hinweis--fehlt', fehlt);
+        el.hidden = false;
+    }
+
+    /**
+     * Der ausfuehrliche Hinweis als Overlay.
+     *
+     * Die Zeile ueber dem Eingabefeld sagt nur noch, WAS gerade gilt. Das
+     * WARUM steht hier — abrufbar, aber nicht im Weg. Vorher stand der ganze
+     * Absatz dauerhaft auf dem Bildschirm und belegte auf dem Handy vier
+     * Zeilen zwischen Verlauf und Eingabefeld. Ein Hinweis, der staendig im
+     * Weg steht, wird ueberlesen; einer, den man antippt, wird gelesen.
+     */
+    function oeffneKiHinweis() {
+        const alt = document.getElementById('kiHinweisOverlay');
+        if (alt) { alt.remove(); return; }
+
+        const o = document.createElement('div');
+        o.id = 'kiHinweisOverlay';
+        o.style.cssText =
+            'position:fixed; inset:0; z-index:10000; background:#17150ff2;' +
+            'overflow-y:auto; padding:20px; display:flex; align-items:center;' +
+            'justify-content:center;';
+        o.addEventListener('click', (e) => { if (e.target === o) o.remove(); });
+
+        const kasten = document.createElement('div');
+        kasten.style.cssText =
+            'max-width:520px; width:100%; border:1px solid #3a3529; border-radius:12px;' +
+            'background:#1f1c16; padding:20px 22px; font-size:14px; line-height:1.6;' +
+            'color:#ece4d3;';
+        kasten.innerHTML =
+            '<div style="font-size:16px;font-weight:700;color:#c68a42;margin-bottom:12px;">' +
+            '🤖 Woher die KI-Antworten kommen</div>' +
+            kiHinweisLang +
+            '<button style="margin-top:16px;width:100%;padding:10px;border-radius:8px;' +
+            'border:1px solid #4a4335;background:#2a2620;color:#ece4d3;font-size:13px;' +
+            'cursor:pointer;">Verstanden</button>';
+        kasten.querySelector('button').onclick = () => o.remove();
+
+        o.appendChild(kasten);
+        document.body.appendChild(o);
+    }
+
+    function updateNetworkUI(stats) {
+        document.getElementById('netPeers').textContent   = stats.total_connected;
+        document.getElementById('netCompute').textContent = stats.compute_nodes;
+        document.getElementById('netMyId').style.display  = 'flex';
+        document.getElementById('netMyId').textContent = stats.my_id?.slice(0,8) || '—';
+
+        // Compute-Zähler im Header aktualisieren
+        const n    = stats.compute_nodes || 0;
+        const dot  = document.getElementById('computeDot');
+        const cnt  = document.getElementById('computeCount');
+        const ctr  = document.getElementById('computeCounter');
+        cnt.textContent = n;
+        if (n > 0) {
+            dot.style.background  = '#5ba05b';
+            dot.style.boxShadow   = '0 0 6px #5ba05b88';
+            cnt.style.color       = '#5ba05b';
+            ctr.style.borderColor = '#2f4a28';
+            ctr.title = n + ' anonyme Knoten stellen gerade Rechenleistung bereit';
+        } else {
+            dot.style.background  = '#232a1e';
+            dot.style.boxShadow   = 'none';
+            cnt.style.color       = '#7d8a6e';
+            ctr.style.borderColor = '#2c3a26';
+
+            ctr.title = 'Noch keine Compute-Knoten im Netz';
+        }
+
+        aktualisiereKiHinweis();
+
+        // Peer-Chips aktualisieren
+        const list = document.getElementById('netPeersList');
+        list.innerHTML = '';
+        const MAX_CHIPS = 6;
+        stats.peers.slice(0, MAX_CHIPS).forEach(p => {
+            const caps = p.capabilities || [];
+            const chip = document.createElement('span');
+            chip.className = 'peer-chip'
+                + (caps.includes('compute') ? ' compute' : '')
+                + (p.via === 'relay' ? ' relay' : '')
+                + (p.nickname ? '' : ' anon');
+
+            // Name und ID getrennt einsetzen (textContent statt innerHTML) —
+            // der Nickname kommt von einem fremden Knoten und darf nicht
+            // als Markup interpretiert werden.
+            if (p.nickname) {
+                const name = document.createElement('span');
+                name.className = 'pname';
+                name.textContent = p.nickname;
+                chip.appendChild(name);
+            }
+            const pid = document.createElement('span');
+            pid.className = 'pid';
+            pid.textContent = p.id.slice(0, 8);
+            chip.appendChild(pid);
+
+            chip.title = (p.nickname ? p.nickname + '\n' : '')
+                + 'Peer-ID: ' + p.id + '\n'
+                + 'Verbindung: ' + (p.via === 'p2p' ? 'direkt (WebRTC)' : 'über Relay')
+                + '\nFähigkeiten: ' + (caps.join(', ') || 'viewer');
+            list.appendChild(chip);
+        });
+
+        if (stats.peers.length > MAX_CHIPS) {
+            const more = document.createElement('span');
+            more.className = 'peer-more';
+            more.textContent = '+' + (stats.peers.length - MAX_CHIPS);
+            more.title = stats.peers.slice(MAX_CHIPS)
+                .map(p => (p.nickname ? p.nickname + ' · ' : '') + p.id.slice(0, 8))
+                .join('\n');
+            list.appendChild(more);
+        }
+
+        // Send-Button freischalten wenn Compute-Knoten verfügbar und Privacy aktiv
+        updateSendButtonState();
+    }
+
+    // --- Cloud Toggle ---
+
+    function toggleCloud() {
+        const on = document.getElementById('cloudToggle').checked;
+        document.getElementById('cloudSettings').classList.toggle('visible', on);
+
+        if (on) {
+            cloudMode = true;
+            document.getElementById('modeBadge').className = 'cloud-badge';
+            document.getElementById('modeBadge').textContent = '☁️ Cloud';
+            const key = API_KEYS[currentCloudProvider];
+            document.getElementById('sendBtn').disabled = !key;
+            addSystemMessage('☁️ Cloud-Modus aktiviert. API-Key des Providers wird benötigt.');
+        } else {
+            cloudMode = false;
+            document.getElementById('modeBadge').className = 'local-badge';
+            document.getElementById('modeBadge').textContent = '🖥️ Lokal';
+            addSystemMessage('Cloud-Modus aus.');
+            updateSendButtonState();
+        }
+    }
+
+    function switchCloudProvider() {
+        currentCloudProvider = document.getElementById('providerSelect').value;
+        const key = API_KEYS[currentCloudProvider];
+        document.getElementById('apiKeyInput').value = key || '';
+        if (cloudMode) document.getElementById('sendBtn').disabled = !key;
+    }
+
+    function saveApiKey() {
+        const key = document.getElementById('apiKeyInput').value.trim();
+        if (!key) return;
+        API_KEYS[currentCloudProvider] = key;
+        localStorage.setItem('ilija_key_' + currentCloudProvider, key);
+        if (cloudMode) document.getElementById('sendBtn').disabled = false;
+        addSystemMessage('API-Key für ' + currentCloudProvider + ' gespeichert.');
+    }
+
+    // --- Nachrichten senden ---
+
+    async function sendMessage() {
+        if (!isReady || isSending) return;
+
+        const netStats   = window.IlijaNetwork?.getStats();
+        const hasNetwork = netStats?.compute_nodes > 0 && window.IlijaNetwork?.getPrivateSharing();
+
+        if (!cloudMode && !hasNetwork && !piReady && !schnellsucheAktiv) {
+            const computeAvailable = netStats?.compute_nodes > 0;
+            if (computeAvailable) {
+                // Compute im Netz vorhanden aber kein Opt-in — Modal öffnen
+                openPrivacyModal();
+            } else if (PI_MOEGLICH) {
+                addSystemMessage('Kein lokaler KI-Knoten erreichbar und kein Rechenknoten im Netz. '
+                    + 'Die Schnellsuche funktioniert auch ohne Modell.');
+            } else {
+                addSystemMessage('Gerade stellt kein verbundener Knoten Rechenleistung bereit. '
+                    + 'Sobald einer im Netz ist, kannst du fragen — diese Seite rechnet selbst nicht.');
+            }
+            return;
+        }
+
+        const input = document.getElementById('userInput');
+        const message = input.value.trim();
+        if (!message) return;
+
+        isSending = true;
+        input.value = '';
+        input.style.height = 'auto';
+        document.getElementById('sendBtn').disabled = true;
+
+        addMessage('user', message);
+        const typingId = addTypingIndicator();
+
+        try {
+            let reply;
+
+            if (cloudMode) {
+                reply = await sendViaCloud(message);
+            } else {
+                reply = await sendViaLocal(message);
+            }
+
+            if (pyodide) pyodide.runPython(`save_to_history("""${esc(message)}""", """${esc(reply)}""")`);
+            removeTypingIndicator(typingId);
+            // Das freie Archiv wird ZUERST geprueft, nicht zuletzt: Sonst
+            // gewinnt ein anderes Kennzeichen und die Unbestaetigtheit fiele
+            // unter den Tisch. Im Zweifel lieber "unbestaetigt" anzeigen.
+            const modus = cloudMode ? 'cloud'
+                        : schnellsucheAktiv && letzteAntwortFreiesArchiv  ? 'schnell-frei'
+                        : schnellsucheAktiv && letzteAntwortMedizinArchiv ? 'schnell-med'
+                        : schnellsucheAktiv && letzteAntwortMitKontext    ? 'schnell'
+                        : schnellsucheAktiv && letzteAntwortKeinArchiv    ? 'schnell-kein-archiv'
+                        : schnellsucheAktiv                                ? 'schnell-leer'
+                        : letzteAntwortFreiesArchiv  ? 'local-frei'
+                        : letzteAntwortMedizinArchiv ? 'local-rag-med'
+                        : letzteAntwortMitKontext    ? 'local-rag'
+                        : 'local';
+            addMessage('assistant', reply, modus);
+            // Nur im KI-Modus: In der Schnellsuche IST der Archivtext bereits
+            // die Antwort, ein Hinweis darauf waere sinnlos.
+            if (!cloudMode && !schnellsucheAktiv) addArchivHinweis(message);
+
+        } catch (err) {
+            removeTypingIndicator(typingId);
+            addMessage('assistant', '❌ Fehler: ' + err.message);
+            console.error(err);
+        }
+
+        isSending = false;
+        document.getElementById('sendBtn').disabled = false;
+        input.focus();
+    }
+
+    // Kleine deutsche Stoppwortliste, nur fuer die Suchbegriff-Extraktion
+    // unten -- keine echte NLP-Bibliothek, bewusst simpel gehalten (passt
+    // zum "in zehn Zeilen erklaerbar"-Anspruch des Projekts, siehe ETHOS.md).
+    const RAG_STOPWORTE = new Set(['der','die','das','und','oder','ist','sind',
+        'war','waren','ich','du','er','sie','es','wir','ihr','ein','eine',
+        'einen','einem','einer','zu','zum','zur','von','vom','mit','bei',
+        'wie','was','wo','wer','wann','warum','kann','kannst','koennte',
+        'soll','sollte','muss','musst','habe','hast','hat','auf','fuer',
+        'für','im','in','an','am','als','auch','nicht','mich','mir','dich',
+        'dir','sich','man','wenn','dann','also','noch','nur','schon','sehr',
+        'mehr','bin','bist','dem','den','des']);
+
+    // Ausrufe, Gruesse, Bestaetigungen. Fuer sie wird das Archiv gar nicht
+    // erst befragt — das Modell antwortet normal aus sich selbst.
+    //
+    // WICHTIG: Diese Woerter werden NICHT einzeln aus der Frage gefiltert.
+    // Sonst bliebe von "erste Hilfe" nur "erste" uebrig und die Suche
+    // liefe ins Leere. Geprueft wird nur, ob sie die GANZE Eingabe
+    // ausmachen (siehe istNurAusruf).
+    //
+    // Anlass (10.08.2026): Die Eingabe "krass." lieferte den Artikel
+    // "Haltlose Persoenlichkeitsstoerung" mit ICD-10-Schluessel, "hilfe"
+    // liefert "Rote Hilfe" — eine politische Organisation. Genau solche
+    // Worte tippt jemand unter Druck. Eine Vereinsgeschichte oder eine
+    // Psychiatrie-Diagnose als Antwort darauf ist schlimmer als keine.
+    const RAG_AUSRUFE = new Set([
+        'krass','wow','boah','puh','uff','ups','aua','oh','ach','ah','hm',
+        'hmm','na','tja','ok','okay','joa','echt','wirklich','ernsthaft',
+        'hallo','hi','hey','moin','servus','tach','guten','tag','morgen',
+        'abend','nacht','tschuess','tschüss','ciao','bye',
+        'danke','dank','bitte','sorry','entschuldigung',
+        'ja','nein','jo','klar','egal','weiter','nochmal',
+        'hilfe','hilf','gott','mist','verdammt','scheisse','scheiße']);
+
+    // Nachschlagefragen: Fragen nach einer Bedeutung, einer Definition, einem
+    // Begriff. Bei ihnen fuegt das Modell kein Wissen hinzu — es fuegt nur
+    // Risiko hinzu. Der Archiv-Eintrag ist die bessere Antwort.
+    //
+    // Anlass (10.08.2026): "kPTBS" ergab im KI-Modus die frei erfundene
+    // Aufloesung "Katatonischer Psychose mit Tremor" mit dem Kennzeichen
+    // "lokal + Medizin-Wiki". Dieselbe Eingabe in der Schnellsuche lieferte
+    // den richtigen Wikipedia-Absatz, wortwoertlich. Der Text stand die ganze
+    // Zeit im Archiv — das Modell sass dazwischen und hat geschadet.
+    const NACHSCHLAGE_MUSTER = [
+        /^was\s+(ist|sind|bedeutet|hei(ß|ss)t|war|waren)\b/i,
+        /^wof(ü|ue)r\s+steht\b/i,
+        /^wer\s+(ist|war)\b/i,
+        /^definition\b/i,
+        /\bbedeutet\s+\S+\s*\??$/i,
+    ];
+    function istNachschlagefrage(frage) {
+        const t = String(frage || '').trim();
+        if (!t) return false;
+        if (NACHSCHLAGE_MUSTER.some(r => r.test(t))) return true;
+        // Ein oder zwei Woerter ohne Satzbau sind ein Nachschlagewunsch:
+        // "PTBS", "Tiefe Wunde", "Sinusthrombose".
+        const w = t.replace(/[?!.,;:]/g, ' ').split(/\s+/).filter(Boolean);
+        return w.length > 0 && w.length <= 2;
+    }
+
+    // Rahmenwoerter beschreiben, WORUEBER gesprochen wird, nicht WAS.
+    // Als erster Suchbegriff fuehren sie zuverlaessig zum falschen Artikel:
+    // "die Diagnose kPTBS" suchte "diagnose" und fand den Artikel "Diagnose".
+    const RAG_RAHMENWORTE = new Set([
+        'diagnose','diagnosen','symptom','symptome','krankheit','krankheiten',
+        'behandlung','therapie','frage','fragen','problem','probleme','thema',
+        'sache','ding','dinge','info','infos','information','informationen',
+        'bekommen','erhalten','gesagt','erzaehlt','erzählt','wochen','tagen',
+        'monaten','jahren','stunden','minuten']);
+
+    // Erkennt Abkuerzungen (kPTBS, COPD, EKG, HIV): kurz, mit einem
+    // Grossbuchstaben nach dem ersten Zeichen. Im Deutschen ist das nie ein
+    // gewoehnliches Wort.
+    function istAbkuerzung(wort) {
+        return wort.length <= 8 && /[A-ZÄÖÜ]/.test(wort.slice(1));
+    }
+
+    // Wahr, wenn die Eingabe AUSSCHLIESSLICH aus Ausrufen besteht.
+    function istNurAusruf(frage) {
+        const woerter = String(frage || '').toLowerCase()
+            .replace(/[?!.,;:„"'’\-–—()]/g, ' ')
+            .split(/\s+/).filter(Boolean);
+        return woerter.length > 0 && woerter.every(w => RAG_AUSRUFE.has(w));
+    }
+
+    // Erkennt ob eine Frage medizinischer Natur ist, um gezielt das
+    // Medizin-Archiv (Port 8082) statt das allgemeine Wikipedia (Port 8081)
+    // zu befragen. Bewusst als einfache Keyword-Suche gehalten -- ein
+    // vollstaendiger NLP-Klassifikator waere Overkill fuer diesen Zweck.
+    const MEDIZIN_SCHLUESSEL = new Set([
+        'schmerz','wunde','blutung','fieber','verletzung','unfall','notfall',
+        'medikament','tablette','pille','kapsel','salbe','antibiotika','impfung',
+        'krankheit','erkrankung','symptom','diagnose','behandlung','therapie',
+        'erste hilfe','vergiftung','infektion','entzuendung','entzündung',
+        'knochen','gelenk','bruch','prellung','zerrung','verstauchung',
+        'verbrennung','brandwunde','herzinfarkt','schlaganfall','bewusstlos',
+        'allergie','schwellung','eiter','wundversorgung','verband','desinfektion',
+        'blutverlust','schock','reanimation','herz','lunge','niere','leber',
+        'bauch','kopf','bewusstsein','ohnmacht','atmung','puls','blutdruck',
+        'infarkt','sepsis','tetanus','tollwut','vergiftet','insektenstich',
+        'schlangenbiss','knochenbruch','fraktur','luxation','geburt','wehe',
+        'schwangerschaft','bewusstlosigkeit','sturz','koma','diabetes','asthma',
+    ]);
+
+    function istMedizinFrage(text) {
+        const lower = text.toLowerCase();
+        return [...MEDIZIN_SCHLUESSEL].some(w => lower.includes(w));
+    }
+
+    // Prueft ob ein kiwix-serve auf der angegebenen Basis-URL erreichbar ist.
+    //
+    // Erfolg wird dauerhaft gemerkt, ein Fehlschlag NUR KURZ.
+    //
+    // Bis 09.08.2026 galt beides fuer immer: `if (basisUrl in kiwixErreichbar)
+    // return ...`. War kiwix beim Laden der Seite noch nicht da, blieb RAG
+    // fuer die ganze Sitzung aus — ohne Hinweis. Der Nutzer bekam Antworten
+    // mit dem Kennzeichen `lokal` und erfuhr nie, dass das Archiv ungenutzt
+    // danebenstand.
+    //
+    // Das trifft nicht nur Testaufbauten: Ein 3,88-GB-Archiv braucht beim
+    // Start laenger als eine HTML-Seite, und start.py startet kiwix NACH dem
+    // Signaling-Server. Wer die Seite zu frueh oeffnet, hat kein Wikipedia —
+    // dauerhaft. Auch ein Neustart von kiwix wird nie bemerkt.
+    //
+    // Das Modell wird alle 30 s neu geprueft (checkPiStatus). Fuer das
+    // Archiv gilt jetzt derselbe Takt. Aufgefallen beim ersten echten
+    // RAG-Lauf am 09.08.2026.
+    // Der Weg zum Fernarchiv. Zwei Schritte, und nur der erste kostet PHP.
+    //
+    // Gemessen am 01./02.09.2026 gegen die Live-Instanz: gleichzeitige
+    // PHP-Aufrufe sind bei etwa sechs gedeckelt (12 gleichzeitig -> 5x 503),
+    // statische Abrufe sind es nicht (20 gleichzeitig mit If-None-Match ->
+    // 20x 304). Deshalb geht das ABLEGEN durch PHP und das WARTEN nicht.
+    //
+    // 503 heisst hier "gerade zu viele PHP-Prozesse", nicht "kaputt"
+    // (CLAUDE.md Nr. 28) -- wer das als endgueltig behandelt, verliert jede
+    // vierte Anfrage und sagt es niemandem.
+    const TUNNEL_TAKT_MS  = 700;      // Abstand der Abholversuche
+    const TUNNEL_FRIST_MS = 25000;    // danach gilt es als unbeantwortet
+    const TUNNEL_VERSUCHE = 3;
+
+    async function tunnelFrage(archiv, typ, begriff) {
+        if (!TUNNEL_BASIS) return { ok: false, grund: 'Kein Vermittler bekannt' };
+        const warte = (ms) => new Promise(f => setTimeout(f, ms));
+
+        // Schritt 1 -- Frage ablegen. Der eine teure Aufruf.
+        let marke = null, letzterGrund = 'Vermittler nicht erreichbar';
+        for (let v = 0; v < TUNNEL_VERSUCHE; v++) {
+            try {
+                const r = await fetch(`${TUNNEL_BASIS}/tunnel.php?action=frage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ typ, archiv, begriff }),
+                    signal: AbortSignal.timeout(8000),
+                });
+                if (r.status === 404) {
+                    // Auf diesem Server gibt es keinen Vermittler. Kein
+                    // Fehler, nur eine Auskunft -- und keine Wiederholung,
+                    // die daran etwas aendern wuerde.
+                    return { ok: false, grund: 'Dieser Server hat keinen Vermittler' };
+                }
+                if (r.status === 503 || r.status === 429) {
+                    letzterGrund = r.status === 429
+                        ? 'Zu viele offene Fragen' : 'Vermittler ausgelastet';
+                    await warte(400 * (2 ** v));
+                    continue;
+                }
+                const a = await r.json();
+                if (a && a.ok && a.marke) { marke = a.marke; break; }
+                return { ok: false, grund: (a && a.fehler) || `HTTP ${r.status}` };
+            } catch (e) {
+                if (v === TUNNEL_VERSUCHE - 1) return { ok: false, grund: letzterGrund };
+                await warte(400 * (2 ** v));
+            }
+        }
+        if (!marke) return { ok: false, grund: letzterGrund };
+
+        // Schritt 2 -- Antwort STATISCH abholen. Kein PHP, keine 503-Grenze.
+        // 404 heisst "noch nicht da", nicht "Fehler".
+        const ende = Date.now() + TUNNEL_FRIST_MS;
+        while (Date.now() < ende) {
+            await warte(TUNNEL_TAKT_MS);
+            try {
+                const r = await fetch(`${TUNNEL_BASIS}/tunnel/antwort_${marke}.json`,
+                                      { cache: 'no-store',
+                                        signal: AbortSignal.timeout(6000) });
+                if (!r.ok) continue;
+                const a = await r.json();
+                // Die Antwort MUSS ihre eigene Marke tragen.
+                //
+                // Am 02.09.2026 auf IONOS gemessen: mod_speling haelt zwei
+                // Dateinamen, die sich um EIN Zeichen unterscheiden, fuer
+                // einen Tippfehler. Die Abfrage nach `a_<marke>.json` wurde
+                // per 301 auf `f_<marke>.json` umgeleitet -- auf die FRAGE.
+                // fetch folgt der Umleitung stillschweigend, und weil dort
+                // kein `ok` steht, waere das Ergebnis "hat geantwortet,
+                // nichts gefunden" gewesen. Eine Auskunft, die es nie gab.
+                //
+                // Die Dateinamen heissen jetzt `frage_`/`antwort_` und sind
+                // damit nicht mehr verwechselbar. Diese Pruefung bleibt
+                // trotzdem: Sie faengt JEDE Fehlzustellung, auch die, an die
+                // ich nicht gedacht habe.
+                if (a && a.marke && a.marke !== marke) continue;
+                // `ok:false` heisst: der Knoten hat geantwortet und nichts
+                // gefunden. Das ist etwas anderes als "niemand hat
+                // geantwortet" -- die Verwechslung war Bug 20.
+                return { ok: true, gefunden: a.ok === true, titel: a.titel || '',
+                         inhalt: a.inhalt || '', quelle: a.quelle || '' };
+            } catch (e) { /* weiter versuchen, bis die Frist ablaeuft */ }
+        }
+        return { ok: false, grund: 'Kein Knoten hat geantwortet' };
+    }
+
+    // Erreichbarkeit des Fernarchivs. Anders als bei einem lokalen Archiv
+    // verfaellt hier auch der ERFOLG nach einer Minute: Der Knoten am
+    // anderen Ende ist ein fremdes Geraet, das jederzeit weg sein kann.
+    // Ein dauerhaft gemerktes "erreichbar" wuerde spaeter eine Quelle
+    // behaupten, die es nicht mehr gibt.
+    const TUNNEL_NEUPRUEFUNG_MS = 60000;
+    let tunnelZustand = { ok: null, zeit: 0, grund: '' };
+    async function pruefeTunnel() {
+        if (tunnelZustand.ok !== null
+            && Date.now() - tunnelZustand.zeit < TUNNEL_NEUPRUEFUNG_MS) {
+            return tunnelZustand.ok;
+        }
+        const a = await tunnelFrage('allgemein', 'suche', 'Wasser');
+        const vorher = tunnelZustand.ok;
+        tunnelZustand = { ok: a.ok === true, zeit: Date.now(), grund: a.grund || '' };
+        if (tunnelZustand.ok !== vorher) {
+            console.log(tunnelZustand.ok
+                ? '[Ilija] Fernarchiv erreichbar (ueber den Vermittler).'
+                : `[Ilija] Fernarchiv nicht erreichbar: ${tunnelZustand.grund}`);
+        }
+        return tunnelZustand.ok;
+    }
+
+    const KIWIX_NEUPRUEFUNG_MS = 30000;
+    const kiwixErreichbar = {};   // basisUrl -> { ok, zeit }
+    async function pruefeKiwix(basisUrl) {
+        if (basisUrl.startsWith('tunnel:')) return await pruefeTunnel();
+        const alt = kiwixErreichbar[basisUrl];
+        if (alt && (alt.ok || Date.now() - alt.zeit < KIWIX_NEUPRUEFUNG_MS)) return alt.ok;
+        try {
+            const r = await fetch(`${basisUrl}/search?pattern=test&pageLength=1`,
+                                  { signal: AbortSignal.timeout(1500) });
+            kiwixErreichbar[basisUrl] = { ok: r.ok, zeit: Date.now() };
+            if (r.ok && !alt?.ok) console.log(`[Ilija] Archiv erreichbar: ${basisUrl}`);
+        } catch (e) { kiwixErreichbar[basisUrl] = { ok: false, zeit: Date.now() }; }
+        return kiwixErreichbar[basisUrl].ok;
+    }
+
+    async function sucheKiwix(pattern, basisUrl = KIWIX_URL, anzahl = 3) {
+        // Fernarchiv: derselbe Rueckgabewert wie unten -- [{titel,text,href}].
+        // Der Agent am anderen Ende waehlt bewusst nichts aus, er liefert die
+        // rohe Trefferliste. Alles, was danach kommt, ist derselbe Code.
+        if (basisUrl.startsWith('tunnel:')) {
+            const a = await tunnelFrage(basisUrl.slice(7), 'suche', pattern);
+            if (!a.ok || !a.gefunden) return null;
+            try {
+                const liste = (JSON.parse(a.inhalt).treffer || [])
+                    .filter(t => t && t.href && t.titel);
+                return liste.length ? liste.slice(0, anzahl) : null;
+            } catch (e) { return null; }
+        }
+        try {
+            const url = `${basisUrl}/search?pattern=${encodeURIComponent(pattern)}&pageLength=${anzahl}`;
+            const resp = await fetch(url, { signal: AbortSignal.timeout(3000) });
+            if (!resp.ok) return null;
+            const html = await resp.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const auszuege = [...doc.querySelectorAll('.results li')]
+                .map(li => ({
+                    titel: li.querySelector('a')?.textContent.trim() || '',
+                    text:  li.querySelector('cite')?.textContent.trim() || '',
+                    href:  li.querySelector('a')?.getAttribute('href') || '',
+                }))
+                .filter(a => a.href)
+                .slice(0, anzahl);
+            return auszuege.length ? auszuege : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // Holt den vollstaendigen Artikeltext aus kiwix-serve. Der Suchendpunkt
+    // liefert nur einen kurzen Snippet (cite) -- das reicht kleinen Modellen
+    // nicht als Faktengrundlage. Mit dem vollen Artikel (500-1000 Woerter)
+    // muss das Modell kein Wissen mehr erfinden, sondern nur noch
+    // strukturieren.
+    // Schneidet einen ~6000-Zeichen-Ausschnitt um die erste Fundstelle
+    // eines Suchbegriffs herum, statt stur beim Artikelanfang zu beginnen.
+    //
+    // WARUM: kiwix sucht im Volltext und trifft oft tief im Artikel. Der
+    // Anfang eines Lexikonartikels ist aber die Begriffsdefinition — die
+    // beantwortet selten die gestellte Frage.
+    //
+    // Gemessen am 10.08.2026: "Trauma (Psychologie)" ist 38.207 Zeichen
+    // lang und behandelt kPTBS ausfuehrlich ab Zeichen 20.395. Geliefert
+    // wurden die Zeichen 0 bis 6000 — die Stelle, auf die die Suche
+    // angesprungen war, kam im Kontext gar nicht vor. Das Modell erfand
+    // daraufhin eine Aufloesung und trug "lokal + Medizin-Wiki" darunter.
+    const RAG_AUSSCHNITT = 6000;
+    function kuerzeUmTreffer(text, begriffe = []) {
+        if (text.length <= RAG_AUSSCHNITT) return text;
+        const klein = text.toLowerCase();
+        let pos = -1;
+        for (const b of begriffe) {
+            const p = klein.indexOf(String(b).toLowerCase());
+            if (p !== -1 && (pos === -1 || p < pos)) pos = p;
+        }
+        // Kein Treffer oder er liegt ohnehin im ersten Drittel: von vorn.
+        if (pos === -1 || pos < RAG_AUSSCHNITT / 3) return text.slice(0, RAG_AUSSCHNITT);
+        // Sonst ein Fenster um die Fundstelle, ein Drittel davor als
+        // Anlauf — ein Absatz ohne Vorgeschichte ist schwer zu deuten.
+        let start = Math.max(0, pos - Math.floor(RAG_AUSSCHNITT / 3));
+        // Auf Absatzgrenze schnappen, damit der Text nicht mitten im Satz
+        // beginnt (das Modell haelt Bruchstuecke sonst fuer Vollsaetze).
+        const grenze = text.indexOf('\n', start);
+        if (grenze !== -1 && grenze - start < 400) start = grenze + 1;
+        return text.slice(start, start + RAG_AUSSCHNITT);
+    }
+
+    // Liefert den VOLLSTAENDIGEN bereinigten Artikeltext. Das Zuschneiden
+    // macht der Aufrufer mit kuerzeUmTreffer() — er weiss, wonach gesucht
+    // wurde, und braucht bei Abkuerzungen ausserdem die Fundstelle im ganzen
+    // Text, um den definierenden Artikel zu erkennen.
+    async function holeArtikelText(href, basisUrl) {
+        // Fernarchiv: Der Agent liefert bereits reinen Text -- er wendet
+        // dieselbe Saeuberung an wie der Zweig unten (nur <p>, Infoboxen und
+        // Tabellen raus, Medizin-Hinweis raus). Bewusst KEIN HTML ueber den
+        // Weg: Archivinhalt soll kein Markup in diese Seite tragen koennen.
+        if (basisUrl.startsWith('tunnel:')) {
+            const a = await tunnelFrage(basisUrl.slice(7), 'artikel', href);
+            return (a.ok && a.gefunden && a.inhalt) ? a.inhalt : null;
+        }
+        try {
+            const resp = await fetch(basisUrl + (href.startsWith('/') ? href : '/' + href),
+                                     { signal: AbortSignal.timeout(5000) });
+            if (!resp.ok) return null;
+            const html = await resp.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            // Navigation, Infoboxen, Tabellen, Bilder-Beschriftungen entfernen
+            for (const el of doc.querySelectorAll(
+                    'nav, table, .infobox, .navbox, .toc, .thumb, ' +
+                    '.mw-editsection, script, style, sup')) {
+                el.remove();
+            }
+            let text = [...doc.querySelectorAll('p')]
+                .map(p => p.textContent.trim())
+                .filter(t => t.length > 30)
+                .join('\n\n');
+            // Medizin-Disclaimer aus WikiMed-Artikeln entfernen — das Modell
+            // wuerde sie als "einzige Faktenquelle" treu zusammenfassen und
+            // damit im Krisenfall "Bitte konsultiere einen Arzt" ausgeben,
+            // obwohl im Offline-Krisenmodus kein Arzt erreichbar ist.
+            text = text
+                .replace(/Dieser Artikel behandelt ein Gesundheitsthema[^\n]*/g, '')
+                .replace(/Er dient weder der Selbstdiagnose[^\n]*/g, '')
+                .replace(/eine Diagnose durch einen Arzt ersetzt[^\n]*/g, '')
+                .replace(/Bitte hierzu den Hinweis zu Gesundheitsthemen[^\n]*/g, '')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+            return text || null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // RAG (Retrieval-Augmented Generation): fragt kiwix-serve nach
+    // passenden Wikipedia-Ausschnitten, BEVOR das Modell antwortet, statt
+    // das Modell rein aus seinem (unzuverlaessigen) Trainingswissen
+    // antworten zu lassen -- siehe ETHOS.md, Abschnitt "Ebene 2" und die
+    // dortige Warnung vor Halluzinationen kleiner Modelle. kiwix-serve
+    // laeuft komplett unabhaengig (Port 8081); kein books.name noetig,
+    // solange nur ein Archiv geladen ist (Standardfall auf dem Stick).
+    // Mindestlaenge fuer einen brauchbaren Artikel. Kurze Eintraege sind
+    // haeufig Begriffserklaerungsseiten oder fast-leere Stubs (z.B.
+    // "Schnittwunde" in der allgemeinen Wikipedia = 1 Wort). Ein zu kurzer
+    // Artikel als einzige Faktenquelle bringt das Modell zum Schweigen.
+    const RAG_MIN_LAENGE = 200;
+
+    // Der Artikeltitel muss mindestens einen Suchbegriff enthalten — oder
+    // der Suchbegriff den Titel (fuer gebeugte Formen: "schlaganfalls"
+    // enthaelt "Schlaganfall").
+    //
+    // WARUM: kiwix sucht im VOLLTEXT. Ohne diese Pruefung liefert es
+    // irgendeinen Artikel, in dem das Wort zufaellig VORKOMMT, statt eines
+    // Artikels, der DAVON handelt.
+    //
+    // Gemessen am 10.08.2026: Die Eingabe "krass." — kein Satz, keine
+    // Frage — ergab den Artikel "Haltlose Persoenlichkeitsstoerung", den
+    // das Modell pflichtgemaess zusammenfasste: psychopathische Zuege,
+    // Schwerkriminalitaet, ICD-10 F60.8. Darunter stand
+    // "lokal + Wikipedia".
+    //
+    // Das ist im Krisenfall gefaehrlich: Ein Ausruf wie "hilfe",
+    // "oh gott" oder "krass" ist genau das, was jemand unter Druck tippt.
+    // Eine Psychiatrie-Diagnose als Antwort darauf ist schlimmer als
+    // keine Antwort. Die Zurueckweisung aus dem Prompt greift hier
+    // nicht — sie fragt "beantwortet der Text die FRAGE?", und ein
+    // Ausruf ist keine Frage, also hat das Modell nichts zu vergleichen.
+    // Bewertet, WIE gut ein Artikeltitel zum Suchbegriff passt. 0 = gar nicht.
+    //
+    // Eine blosse "enthaelt"-Pruefung reicht nicht, in beide Richtungen:
+    //
+    //   Suche "wunde" (Medizin) -> "Chronische Wunde", "Wunde", "Wundheilung"
+    //     Der exakte Artikel steht an ZWEITER Stelle. Wer den ersten
+    //     passenden nimmt, bekommt das Dauerleiden statt des Notfalls.
+    //     Am 10.08.2026 so passiert: "Tiefe Wunde" -> "Chronische Wunde",
+    //     mit Ratschlaegen zu Materialkosten und Kleiderauswahl.
+    //
+    //   Suche "wunde" (allgemein) -> "Wunderer", "Wunderlich"
+    //     Beide enthalten die Zeichenfolge "wunde" — mitten im Wort.
+    //     Ein Nachname als Antwort auf eine Wundfrage.
+    //
+    // Deshalb: exakter Titel (3) schlaegt ganzes Wort (2) schlaegt
+    // Beugungsform (1). Treffer innerhalb eines laengeren Wortes zaehlen
+    // nicht. Die Trefferliste wird danach sortiert, bevor der erste
+    // brauchbare Artikel geholt wird.
+    function titelGuete(titel, suchbegriffe) {
+        const roh = String(titel || '').toLowerCase().trim();
+        if (!roh) return 0;
+        // Begriffsklaerungsseiten sind Wegweiser, keine Faktenquelle: eine
+        // Liste unverbundener Bedeutungen. Als "einzige Faktenquelle"
+        // erzeugen sie genau die Zusammenhanglosigkeit, die RAG verhindern
+        // soll. ("krass" fand "Krass (Begriffsklaerung)".)
+        if (/begriffskl(ä|ae)rung/.test(roh)) return 0;
+        // Klammerzusatz fuer den Exaktvergleich abstreifen:
+        // "Trauma (Psychologie)" ist fuer "trauma" ein exakter Treffer.
+        const kern = roh.replace(/\s*\([^)]*\)\s*$/, '').trim();
+        let beste = 0;
+        for (const b of suchbegriffe) {
+            if (!b) continue;
+            if (kern === b) { beste = Math.max(beste, 3); continue; }
+            const esc = b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (new RegExp(`(^|[^a-zäöüß])${esc}([^a-zäöüß]|$)`).test(roh)) {
+                beste = Math.max(beste, 2);
+            } else if (kern.length >= 4 && b.startsWith(kern)) {
+                // gebeugt: "schlaganfalls" beginnt mit "schlaganfall"
+                beste = Math.max(beste, 1);
+            }
+        }
+        return beste;
+    }
+
+    // Sucht einen Begriff in einem kiwix-Archiv mit Plural-Fallback.
+    //
+    // abkuerzungen: Begriffe, fuer die die Titelpruefung NICHT gilt.
+    // Eine Abkuerzung steht fast nie im Titel ("kPTBS" gegen den Artikel
+    // "Posttraumatische Belastungsstoerung"), sondern im Fliesstext. Genau
+    // dort ist ein Volltexttreffer aber aussagekraeftig: Abkuerzungen sind
+    // selten und eindeutig, sie kommen nicht zufaellig vor — anders als
+    // "krass", das in irgendeinem Nebensatz stehen kann.
+    async function sucheKiwixMitFallback(begriffe, basisUrl, abkuerzungen = new Set()) {
+        // Probiert alle Treffer einer Suche durch und gibt den ersten zurueck,
+        // dessen Titel passt und dessen Volltext mindestens
+        // RAG_MIN_LAENGE Zeichen hat.
+        async function bestesTreffer(trefferliste, suchbegriffe) {
+            const abk = suchbegriffe.filter(b => abkuerzungen.has(b));
+
+            if (abk.length) {
+                // ABKUERZUNGEN: Die Titelpruefung entfaellt (eine Abkuerzung
+                // steht nie im Titel). Stattdessen entscheidet, WO im Artikel
+                // sie vorkommt.
+                //
+                // Wikipedia fuehrt Abkuerzungen im ersten Satz ein: "Die
+                // Posttraumatische Belastungsstoerung (PTBS), englisch …".
+                // Wer den Begriff nur erwaehnt, tut das spaeter. Die frueheste
+                // Fundstelle gehoert also zum Artikel, der den Begriff
+                // DEFINIERT.
+                //
+                // Gemessen am 10.08.2026, Suche "PTBS":
+                //   Komplexe posttraumatische Belastungsstoerung  Position  58
+                //   Posttraumatische Belastungsstoerung           Position  40  <- richtig
+                //   Prolonged Exposure                            Position 200
+                // Ohne diese Regel gewann die Reihenfolge der Volltextsuche,
+                // und "PTBS" lieferte den Artikel ueber die KOMPLEXE Form —
+                // eine andere Diagnose mit eigenem ICD-11-Schluessel.
+                //
+                // "kuerzester Titel" waere die falsche Regel gewesen:
+                // "Prolonged Exposure" ist der kuerzeste von den dreien.
+                // Bei GLEICHSTAND entscheidet die Titellaenge: Der
+                // allgemeinere Begriff hat den kuerzeren Namen.
+                //
+                // Gemessen am 10.08.2026 im allgemeinen Archiv, Suche "ptbs":
+                //   Pos 40, Titel 63  "… Belastungsstoerung bei Kindern und Jugendlichen"
+                //   Pos 40, Titel 34  "Posttraumatische Belastungsstoerung"   <- richtig
+                // Ohne Stichentscheid gewann der zuerst gelistete, und eine
+                // Frage nach PTBS beantwortete der Kinder-und-Jugend-Artikel.
+                //
+                // Die Position wird in Bloecken von 100 Zeichen verglichen,
+                // damit nicht zwei Zeichen Unterschied ueber den Artikel
+                // entscheiden — alle Einleitungserwaehnungen liegen ohnehin
+                // im ersten Block.
+                const kandidaten = [];
+                for (const t of trefferliste) {
+                    if (!t?.href) continue;
+                    const voll = await holeArtikelText(t.href, basisUrl);
+                    if (!voll) continue;
+                    const k = voll.toLowerCase();
+                    let pos = Infinity;
+                    for (const a of abk) {
+                        const p = k.indexOf(a);
+                        if (p !== -1 && p < pos) pos = p;
+                    }
+                    // Kommt die Abkuerzung gar nicht vor, ist der Artikel
+                    // unbrauchbar — sonst erfindet das Modell die Aufloesung
+                    // und traegt das Archiv-Kennzeichen darunter.
+                    if (pos !== Infinity) kandidaten.push({ t, voll, pos });
+                }
+                kandidaten.sort((a, b) =>
+                    Math.floor(a.pos / 100) - Math.floor(b.pos / 100)
+                    || String(a.t.titel).length - String(b.t.titel).length
+                    || a.pos - b.pos);
+                const besterT = kandidaten[0];
+                if (!besterT) return null;
+                const aus = kuerzeUmTreffer(besterT.voll, suchbegriffe);
+                if (aus.length < RAG_MIN_LAENGE) return null;
+                besterT.t.text = aus;
+                return [besterT.t];
+            }
+
+            // Nach Titelguete sortieren, BEVOR der erste Artikel geholt wird.
+            // Sonst gewinnt die Reihenfolge der Volltextsuche, und die stellt
+            // "Chronische Wunde" vor "Wunde".
+            const sortiert = trefferliste.slice()
+                .map(t => ({ t, g: titelGuete(t?.titel, suchbegriffe) }))
+                .filter(x => x.g > 0)
+                .sort((a, b) => b.g - a.g)
+                .map(x => x.t);
+            for (const t of sortiert) {
+                if (!t?.href) continue;
+                const voll = await holeArtikelText(t.href, basisUrl);
+                if (!voll) continue;
+                const aus = kuerzeUmTreffer(voll, suchbegriffe);
+                if (aus.length < RAG_MIN_LAENGE) continue;
+                t.text = aus;
+                return [t];
+            }
+            return null;  // kein Treffer passte im Titel, war zu kurz oder leer
+        }
+        for (let n = 1; n <= begriffe.length; n++) {
+            const teil = begriffe.slice(0, n);
+            const treffer = await sucheKiwix(teil.join(' '), basisUrl);
+            if (treffer) {
+                const gut = await bestesTreffer(treffer, teil);
+                if (gut) return gut;
+            }
+        }
+        // Plural-Fallback fuer deutsche Nomen
+        const hauptbegriff = begriffe[0];
+        for (const suffix of ['en', 'e', 'er', 'ung', 'ungen']) {
+            if (!hauptbegriff.endsWith(suffix)) {
+                const variante = hauptbegriff + suffix;
+                const treffer = await sucheKiwix(variante, basisUrl);
+                if (treffer) {
+                    const gut = await bestesTreffer(treffer, [variante, hauptbegriff]);
+                    if (gut) return gut;
+                }
+            }
+        }
+        return null;
+    }
+
+    // NOTFALLSPRACHE -> ARCHIVBEGRIFF
+    //
+    // Was jemand unter Druck tippt, ist nicht, wie der Artikel heisst.
+    // "schlagader gerissen" fuehrt ueber die Volltextsuche zu "Arterie"
+    // (Anatomie); titelGuete() verwirft das zu Recht — und "Blutstillung"
+    // liegt mit 4812 Zeichen daneben und wird nie gefragt.
+    //
+    // Was das kostet, wurde am 10.08.2026 gemessen. Ohne Archiv antwortete
+    // das Modell auf "schlagader gerissen":
+    //   "…sollte Sie versuchen, Druck auf die Verletzung zu VERMEIDEN …
+    //    Versuchen Sie, Ihre Hand in eine kalte Wasserbehaelter zu legen"
+    // Das Gegenteil der lebensrettenden Massnahme, dazu zweimal der Verweis
+    // auf einen Rettungsdienst, den es in der Lage nicht gibt — obwohl der
+    // Systemprompt das ausdruecklich verbietet.
+    //
+    // Diese Liste ist bewusst kurz und von Hand geprueft: JEDER Zielartikel
+    // wurde im Archiv nachgeschlagen und seine Laenge gemessen (Werte im
+    // Kommentar). Sie deckt die Lagen ab, in denen eine falsche Antwort
+    // toetet — nicht mehr. Sie ist keine Stichwortliste, die mitwachsen soll:
+    // Die Zahl echter Notfalllagen ist begrenzt, und genau das macht sie
+    // ueberpruefbar.
+    //
+    // Zwei Fallen sind hier schon umgangen:
+    //   "Unterkuehlung" heisst im Medizin-Archiv "Hypothermie" — und im
+    //   allgemeinen Archiv gibt es "Unterkuehlung (Thermodynamik)", also
+    //   Physik. Wer dorthin zeigt, liefert im Kaelteschock Aggregatzustaende.
+    const NOTFALL_ZUORDNUNG = [
+        // Blutung — die zeitkritischste Lage ueberhaupt
+        { muster: /schlagader|arterie|spritzt|verblut|blutet stark|starke blutung|blutung stillen|abbind|abdr(ü|ue)ck|blutet heftig/i,
+          ziel: 'Blutstillung' },                    // 4812 Zeichen (MED+ALL)
+        // Kreislaufstillstand
+        { muster: /bewusstlos|reagiert nicht|atmet nicht|keine atmung|atmung setzt aus|wiederbeleb|reanim|herzstillstand|herz steht|puls(los)?\b.*(kein|nicht)|kein puls/i,
+          ziel: 'Herz-Lungen-Wiederbelebung' },      // 60325
+        { muster: /seitenlage|bewusstlos.*atmet|atmet aber/i,
+          ziel: 'Stabile Seitenlage' },              // 3027
+        // Schock
+        { muster: /\bschock\b|kreislauf.*(zusammen|bricht)|wird bleich|kalter schwei(ß|ss)/i,
+          ziel: 'Schock (Medizin)' },                // 27800
+        // Verbrennung
+        { muster: /verbrannt|verbrenn|verbr(ü|ue)h|brandwunde|feuer.*(haut|arm|bein)/i,
+          ziel: 'Verbrennung (Medizin)' },           // 18324
+        // Knochen
+        { muster: /knochen.*(gebrochen|raus|steht)|gebrochen(es|er)? (arm|bein|knochen)|bruch.*(arm|bein)|offener bruch/i,
+          ziel: 'Knochenbruch' },                    // 15592
+        // Vergiftung
+        // Beide Wortstellungen: "putzmittel getrunken" UND "getrunken …
+        // putzmittel". Die erste Fassung deckte nur eine ab, und ausgerechnet
+        // "kind hat putzmittel getrunken" fiel durch.
+        { muster: /vergift|hat gift|(putzmittel|reiniger|chemikalie|lauge|s(ä|ae)ure|benzin|spiritus|frostschutz|tabletten|beeren|pilze)[^.!?]{0,40}(getrunken|geschluckt|gegessen|verschluckt|genommen)|(getrunken|geschluckt|gegessen|verschluckt|genommen)[^.!?]{0,40}(putzmittel|reiniger|chemikalie|lauge|s(ä|ae)ure|benzin|spiritus|frostschutz|tabletten)/i,
+          ziel: 'Vergiftung' },                      // 5050
+        // Kaelte — Zielname bewusst "Hypothermie", siehe oben
+        { muster: /unterk(ü|ue)hl|erfroren|erfrier|eiskalt.*(haut|k(ö|oe)rper)|zu lange im kalten/i,
+          ziel: 'Hypothermie' },
+        // Hitze
+        { muster: /hitzschlag|sonnenstich|(ü|ue)berhitzt|zu hei(ß|ss).*(kollab|umgekippt)/i,
+          ziel: 'Hitzschlag bei Menschen' },         // 28431
+        // Ertrinken
+        { muster: /ertrunken|ertrink|aus dem wasser gezogen|unter wasser gewesen/i,
+          ziel: 'Ertrinken' },                       // 22331
+        // Strom
+        { muster: /stromschlag|stromunfall|unter strom|blitz getroffen|steckdose.*(gefasst|gegriffen)/i,
+          ziel: 'Stromunfall' },                     // 36898
+        // Wunde allgemein — nach den spezifischen Lagen, damit "blutet
+        // stark" oben abgefangen wird und nicht hier landet
+        { muster: /tiefe wunde|klaffende wunde|schnittwunde|platzwunde|stichwunde|wunde versorgen/i,
+          ziel: 'Wunde' },                           // 14844 (nur MED)
+    ];
+
+    // Ein Notfallartikel muss die MASSNAHME enthalten, nicht nur die
+    // Definition. Im mini-Archiv gibt es "Blutstillung" mit 559 Zeichen —
+    // die Begriffserklaerung ohne jedes Verfahren. Ein solcher Stummel
+    // wuerde erfolgreich zugestellt und traege das Kennzeichen
+    // "lokal + Wikipedia": Belegtheit ohne Beleg. Das ist schlechter als
+    // gar kein Treffer, weil der Nutzer der Antwort dann mehr glaubt.
+    // Im nopic-Archiv hat derselbe Artikel 4812 Zeichen.
+    const NOTFALL_MIN_LAENGE = 1500;
+
+    // Misst, ob ein Archiv VOLLSTAENDIGE Artikel enthaelt oder nur
+    // Einleitungen. Bewusst am Inhalt gemessen und nicht am Dateinamen:
+    // Ein Verbot von "_mini_" im Namen waere derselbe Fehler wie Bug 11,
+    // wo die Modellgroesse aus dem Dateinamen gelesen wurde.
+    //
+    // Messpunkt ist "Erste Hilfe" — in jeder Wikipedia vorhanden, und der
+    // Unterschied ist nicht zu uebersehen:
+    //   mini:    598 Zeichen        nopic: 25827 Zeichen
+    const ARCHIV_TIEFE_SCHWELLE = 5000;
+    const archivTiefe = {};   // basisUrl -> { voll: bool, zeichen: number }
+
+    async function pruefeArchivTiefe(basisUrl) {
+        if (basisUrl in archivTiefe) return archivTiefe[basisUrl];
+        let zeichen = 0;
+        try {
+            const tr = await sucheKiwix('Erste Hilfe', basisUrl);
+            const t = (tr || []).find(x => /^erste[- ]hilfe$/i.test(String(x.titel).trim()))
+                   || (tr || [])[0];
+            if (t) {
+                const voll = await holeArtikelText(t.href, basisUrl);
+                zeichen = voll ? voll.length : 0;
+            }
+        } catch (e) { /* nicht erreichbar — gilt als ungeprueft */ }
+        const erg = { voll: zeichen >= ARCHIV_TIEFE_SCHWELLE, zeichen };
+        // Nur ein Ergebnis mit Inhalt merken. Ist kiwix beim Laden noch nicht
+        // bereit, waere 0 Zeichen sonst dauerhaft als "zu duenn" festgeschrieben
+        // — derselbe Fehler wie Bug 12.
+        if (zeichen > 0) archivTiefe[basisUrl] = erg;
+        console.log(`[RAG] Archivtiefe ${basisUrl}: "Erste Hilfe" = ${zeichen} Zeichen ` +
+                    `→ ${erg.voll ? 'vollstaendige Artikel' : 'NUR EINLEITUNGEN'}`);
+        return erg;
+    }
+
+    // Liefert den Archivbegriff fuer eine Notfall-Eingabe, sonst null.
+    function notfallBegriff(frage) {
+        const t = String(frage || '');
+        for (const e of NOTFALL_ZUORDNUNG) {
+            if (e.muster.test(t)) return e.ziel;
+        }
+        return null;
+    }
+
+    async function holeWikipediaKontext(frage) {
+        try {
+            if (istNurAusruf(frage)) return null;
+            // Notfalllagen ZUERST: Sie duerfen nicht der allgemeinen
+            // Begriffsgewichtung ueberlassen bleiben.
+            const notfall = notfallBegriff(frage);
+            if (notfall) {
+                const medDa = await pruefeKiwix(KIWIX_MED_URL);
+                for (const url of (medDa ? [KIWIX_MED_URL, KIWIX_URL] : [KIWIX_URL])) {
+                    const treffer = await sucheKiwixMitFallback(
+                        [notfall.toLowerCase().replace(/\s*\([^)]*\)$/, '')], url);
+                    if (treffer) {
+                        // Stummel nicht als Notfallantwort durchlassen —
+                        // siehe NOTFALL_MIN_LAENGE.
+                        const laenge = treffer[0] ? treffer[0].text.length : 0;
+                        if (laenge < NOTFALL_MIN_LAENGE) {
+                            console.warn(`[RAG] Notfallartikel "${notfall}" nur ${laenge} Zeichen ` +
+                                         `— zu duenn fuer eine Handlungsanweisung, verworfen.`);
+                            continue;
+                        }
+                        console.log(`[RAG] Notfall erkannt → Archivbegriff "${notfall}" (${laenge} Zeichen)`);
+                        treffer.notfall = true;
+                        return treffer;
+                    }
+                }
+                // Findet das Archiv den Notfallartikel nicht, faellt die
+                // Suche auf den normalen Weg zurueck — lieber ein schwacher
+                // Treffer als gar keiner.
+                console.warn(`[RAG] Notfallbegriff "${notfall}" nicht im Archiv gefunden.`);
+            }
+            // Reihenfolge der Suchbegriffe = welcher Artikel gefunden wird.
+            // Die Schleife weiter unten hoert beim ersten Treffer auf, also
+            // entscheidet Platz 1 fast immer allein.
+            //
+            // Frueher wurde nach LAENGE sortiert. Das ging am 10.08.2026 so
+            // schief: "ich habe vor 2 Wochen die Diagnose kPTBS bekommen"
+            // ergab ['diagnose', 'bekommen', 'wochen', 'kptbs'] — das einzige
+            // aussagekraeftige Wort stand an vierter Stelle. Gesucht wurde
+            // "diagnose", gefunden der Artikel "Diagnose", und das Modell
+            // erfand dazu die Aufloesung "Katatonischer Psychose mit Tremor"
+            // — mit Kennzeichen "lokal + Medizin-Wiki". Der richtige Artikel
+            // ("Komplexe posttraumatische Belastungsstoerung") liegt in
+            // beiden Archiven und wurde nie angefragt.
+            //
+            // Bewertet wird deshalb nach Aussagekraft, nicht nach Laenge:
+            const roh = String(frage).replace(/[?!.,;:„"]/g, '').split(/\s+/)
+                .filter(w => w.length > 2 && !RAG_STOPWORTE.has(w.toLowerCase()));
+            function gewicht(wort) {
+                const klein = wort.toLowerCase();
+                let punkte = wort.length / 100;          // Laenge nur als Stichentscheid
+                // Abkuerzung (kPTBS, COPD, EKG): Grossbuchstabe nach dem
+                // ersten Zeichen. Das spezifischste, was eine Frage enthalten
+                // kann — und im Deutschen nie ein gewoehnliches Wort.
+                if (istAbkuerzung(wort)) punkte += 4;
+                // Grossgeschrieben = im Deutschen ein Substantiv.
+                else if (/^[A-ZÄÖÜ]/.test(wort)) punkte += 2;
+                if (MEDIZIN_SCHLUESSEL.has(klein)) punkte += 1;
+                // Rahmenwoerter beschreiben die Form der Frage, nicht ihren
+                // Inhalt. Als ERSTER Suchbegriff fuehren sie zuverlaessig zum
+                // falschen Artikel; als spaeterer sind sie noch nuetzlich.
+                if (RAG_RAHMENWORTE.has(klein)) punkte -= 5;
+                return punkte;
+            }
+            const sortiert = roh.sort((a, b) => gewicht(b) - gewicht(a));
+            const begriffe = sortiert.map(w => w.toLowerCase());
+            const abkuerzungen = new Set(
+                sortiert.filter(istAbkuerzung).map(w => w.toLowerCase()));
+            if (!begriffe.length) return null;
+
+            const medizin = istMedizinFrage(frage);
+            const medVerfuegbar = await pruefeKiwix(KIWIX_MED_URL);
+
+            // Primaer-Archiv: bei Medizinfragen das Medizin-Archiv (Port 8082),
+            // sonst die allgemeine Wikipedia (Port 8081). Falls das primaere
+            // Archiv keinen Treffer liefert oder nicht installiert ist, wird
+            // auf das andere gewechselt.
+            let primaer   = (medizin && medVerfuegbar) ? KIWIX_MED_URL : KIWIX_URL;
+            let sekundaer = (medizin && medVerfuegbar) ? KIWIX_URL     : (medVerfuegbar ? KIWIX_MED_URL : null);
+
+            // Kein einziges lokales Archiv erreichbar -> ueber den Vermittler
+            // fragen. NUR dann: Wer ein Archiv im Haus hat, soll seine Fragen
+            // nicht durchs Internet schicken, auch nicht bei einem Fehltreffer.
+            // Wonach jemand in einer Krise sucht, ist eine sehr persoenliche
+            // Auskunft -- sie verlaesst das Geraet nur, wenn es sonst gar
+            // keine Antwort gaebe.
+            if (!medVerfuegbar && !(await pruefeKiwix(KIWIX_URL))
+                && await pruefeKiwix(TUNNEL_ALLGEMEIN)) {
+                primaer   = medizin ? TUNNEL_MEDIZIN   : TUNNEL_ALLGEMEIN;
+                sekundaer = medizin ? TUNNEL_ALLGEMEIN : TUNNEL_MEDIZIN;
+            }
+
+            let auszuege = await sucheKiwixMitFallback(begriffe, primaer, abkuerzungen);
+            if (!auszuege && sekundaer) {
+                auszuege = await sucheKiwixMitFallback(begriffe, sekundaer, abkuerzungen);
+            }
+
+            // ZULETZT die freien Archive (Port 8083) — alles, was der Nutzer
+            // selbst dazugelegt hat.
+            //
+            // Sie kommen bewusst als LETZTES und nur, wenn die geprueften
+            // Archive nichts hatten. Und sie werden gekennzeichnet: Was hier
+            // herkommt, hat niemand geprueft.
+            //
+            // Der Notfallpfad benutzt sie NIE — er kehrt weiter oben schon
+            // zurueck, bevor diese Zeile erreicht wird. Das ist kein Zufall,
+            // sondern die Bedingung, unter der es diese Archive ueberhaupt
+            // gibt: Im Notfall hat niemand Zeit zu pruefen, wer den Text
+            // geschrieben hat.
+            if (!auszuege && await pruefeKiwix(KIWIX_FREI_URL)) {
+                auszuege = await sucheKiwixMitFallback(begriffe, KIWIX_FREI_URL, abkuerzungen);
+                if (auszuege) auszuege.unbestaetigt = true;
+            }
+            return auszuege || null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // Der Satz, mit dem das Modell einen unpassenden Artikel zurueckweisen
+    // darf. Er steht als Konstante da, weil er an zwei Stellen exakt gleich
+    // sein muss: im Prompt (als Anweisung) und in der Erkennung (unten).
+    // Weicht eines vom anderen ab, bleibt die Zurueckweisung unbemerkt und
+    // der Nutzer liest den Satz als Antwort.
+    const KEIN_TREFFER_SATZ = 'Das Archiv enthaelt dazu nichts Passendes.';
+    // Grosszuegig bei Umlaut-Schreibweise und Satzzeichen — das Modell haelt
+    // sich nicht immer buchstabengetreu an die Vorgabe.
+    const KEIN_TREFFER_RE = /archiv\s+enth(?:ae|ä)lt\s+dazu\s+nichts\s+passendes/i;
+
+    async function sendViaPi(message, { noHistory = false } = {}) {
+        // Ruft llama-server direkt an (Port 8080, OpenAI-kompatibel).
+        // noHistory=true: fuer Auto-Helfer-Antworten auf Fremdnachrichten —
+        // verhindert dass andere Konversationen den eigenen Verlauf verseuchen.
+        let kontext = await holeWikipediaKontext(message);
+        letzteAntwortMitKontext = !!kontext;
+        letzteAntwortMedizinArchiv = kontext && istMedizinFrage(message) && await pruefeKiwix(KIWIX_MED_URL);
+        letzteAntwortFreiesArchiv = !!(kontext && kontext.unbestaetigt);
+        letzterArtikel = kontext ? { titel: kontext[0].titel, text: kontext[0].text } : null;
+        letzterNotfall = !!(kontext && kontext.notfall);
+        letzterArtikelUnbestaetigt = !!(kontext && kontext.unbestaetigt);
+        const basisPrompt =
+            'Du bist Ilija, ein praktischer Ersthelfer und Allgemein-Assistent. ' +
+            'Kein Internet, kein Arzt, kein Notruf erreichbar — du bist die einzige Hilfe. ' +
+            'Antworte auf Deutsch. ' +
+            'Regel 1: Starte SOFORT mit Schritt 1 oder der direkten Antwort. ' +
+            'Niemals "ich kann nicht", "ich bin kein Arzt", "konsultiere einen Arzt" oder ' +
+            'Haftungshinweise — in einer Krise toetet Zeitverschwendung. ' +
+            'Regel 2: Kein "sicheren Ort suchen" ausser danach gefragt wird. ' +
+            'Regel 3: Keine Rueckfragen. Direkt antworten. ' +
+            'Regel 4: Konkret und handlungsorientiert. Keine Fuellwoerter.';
+        let systemPrompt = basisPrompt;
+        if (kontext) {
+            systemPrompt +=
+                '\n\n=== WIKIPEDIA-ARTIKEL (einzige Faktenquelle) ===\n' +
+                'Antworte AUSSCHLIESSLICH auf Basis des folgenden Textes.\n' +
+                'VERBOTEN: Informationen aus deinem Trainingswissen hinzufuegen.\n' +
+                'VERBOTEN: Quellen, Studien oder Produkte erwaehnen, die hier nicht stehen.\n' +
+                'PRUEFE ZUERST: Beantwortet der Text die gestellte Frage wirklich?\n' +
+                'Ein Artikel ueber ein einzelnes Bauwerk, einen Ort oder eine ' +
+                'Person beantwortet KEINE Frage danach, wie man etwas macht.\n' +
+                'Wenn der Text die Frage nicht beantwortet, antworte mit genau ' +
+                'diesem Satz und sonst nichts:\n' +
+                KEIN_TREFFER_SATZ + '\n' +
+                'Das ist die einzige erlaubte Ausnahme von Regel 1.\n\n' +
+                kontext.map(a => `## ${a.titel}\n${a.text}`).join('\n\n---\n\n');
+        }
+        // Mit Artikel KEIN Verlauf — sonst schreibt das Modell sich selbst ab.
+        //
+        // Bei RAG-Antworten steht die Temperatur bewusst auf 0.1, damit das
+        // Modell beim Artikel bleibt und nichts hinzuerfindet. Zusammen mit
+        // dem mitgeschickten Verlauf hatte das eine Folge, die keiner der
+        // beiden Teile allein hat: Die vorherige Antwort steht im Verlauf,
+        // und bei 0.1 schreibt das Modell sie Wort fuer Wort ab.
+        //
+        // Gemessen am 09.08.2026: Auf zwei VERSCHIEDENE Fragen kam dreimal
+        // derselbe Text — einmal ohne Archiv, zweimal mit. Erst ein Neuladen
+        // mit leerem Verlauf ergab eine andere Antwort. Das Kennzeichen
+        // "lokal + Wikipedia" stand daneben und verlieh der unveraenderten
+        // Antwort zusaetzliche Autoritaet.
+        //
+        // Der Preis: Eine Rueckfrage wie "und wie lange?" verliert ihren
+        // Bezug, weil das Modell die vorige Runde nicht mehr sieht. Das ist
+        // hinnehmbar — eine Antwort ohne Bezug ist besser als eine, die sich
+        // nie aendert. Ohne Artikel (Temperatur 0.7) bleibt der Verlauf, dort
+        // tritt das Einfrieren nicht auf.
+        async function frage(prompt, mitKontext) {
+            const resp = await fetch(PI_LLM_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    messages: [
+                        { role: 'system', content: prompt },
+                        ...(mitKontext ? [] : piHistory),
+                        { role: 'user', content: message }
+                    ],
+                    max_tokens: 1024,
+                    temperature: mitKontext ? 0.1 : 0.7,
+                }),
+            });
+            if (!resp.ok) throw new Error('llama-server antwortete mit HTTP ' + resp.status);
+            const data = await resp.json();
+            return data.choices?.[0]?.message?.content || '';
+        }
+
+        let reply = await frage(systemPrompt, !!kontext);
+
+        // Weist das Modell den Artikel zurueck, fragen wir OHNE ihn erneut.
+        //
+        // Ohne diesen zweiten Anlauf waere der Prompt-Zusatz eine
+        // Verschlechterung: Der Nutzer bekaeme statt einer unpassenden
+        // Antwort gar keine. So bekommt er die Antwort aus dem Modellwissen
+        // — schwaecher, aber vorhanden — und das Herkunfts-Kennzeichen sagt
+        // dann korrekt "lokal" statt "lokal + Wikipedia".
+        //
+        // Genau das war der Schaden am 09.08.2026: Eine Bauanleitung aus
+        // einem Artikel ueber eine historische Windmuehle trug das Zeichen
+        // "lokal + Wikipedia" und wirkte dadurch belegt.
+        //
+        // Der Preis ist Zeit — ein zweiter Durchlauf, auf schwacher Hardware
+        // spuerbar. Er faellt nur an, wenn das Archiv nichts Passendes hatte.
+        if (kontext && KEIN_TREFFER_RE.test(reply)) {
+            console.log('[RAG] Artikel als unpassend zurueckgewiesen — Antwort ohne Archiv.');
+            kontext = null;
+            letzteAntwortMitKontext = false;
+            letzteAntwortMedizinArchiv = false;
+            letzteAntwortFreiesArchiv = false;
+            letzterArtikel = null;
+            reply = await frage(basisPrompt, false);
+        }
+
+        if (!noHistory) {
+            piHistory.push({ role: 'user', content: message }, { role: 'assistant', content: reply });
+            while (piHistory.length > 20) piHistory.shift();
+        }
+        return reply;
+    }
+
+    function setModus(modus) {
+        schnellsucheAktiv = modus === 'schnell';
+        document.getElementById('btnSchnell').classList.toggle('modus-btn--active', schnellsucheAktiv);
+        document.getElementById('btnKI').classList.toggle('modus-btn--active', !schnellsucheAktiv);
+        // Schnellsuche braucht weder Pi noch Rechenknoten — der Senden-Knopf
+        // muss deshalb beim Moduswechsel neu bewertet werden, sonst bleibt
+        // ausgerechnet der sicherste Pfad gesperrt.
+        updateSendButtonState();
+    }
+
+    // Wahr, wenn die letzte Schnellsuche gar keine Quelle vorfand — zu
+    // unterscheiden von "gesucht und nichts gefunden".
+    let letzteAntwortKeinArchiv = false;
+
+    async function sendViaSchnellsuche(message) {
+        letzteAntwortMitKontext = false;
+        letzteAntwortMedizinArchiv = false;
+        letzteAntwortFreiesArchiv = false;
+        letzteAntwortKeinArchiv = false;
+        // ZUERST: Gibt es hier ueberhaupt ein Archiv? Ohne diese Frage
+        // beschuldigt die Antwort die Frage des Nutzers ("versuche einen
+        // konkreteren Begriff"), obwohl gar keine Quelle da ist, die man
+        // besser haette treffen koennen. Auf der oeffentlichen HTTPS-Seite
+        // ist http://<host>:8081 Mixed Content und wird blockiert — dort
+        // findet die Schnellsuche grundsaetzlich nichts.
+        //
+        // Der Unterschied ist nicht kosmetisch: "kein Treffer" heisst
+        // "frag anders", "kein Archiv" heisst "frag woanders". Wer das
+        // verwechselt, sucht in die falsche Richtung weiter.
+        const archivDa = (await pruefeKiwix(KIWIX_URL))
+                      || (await pruefeKiwix(KIWIX_MED_URL))
+                      || (await pruefeKiwix(KIWIX_FREI_URL))
+                      || (await pruefeKiwix(TUNNEL_ALLGEMEIN));
+        if (!archivDa) {
+            letzteAntwortKeinArchiv = true;
+            return 'Hier ist kein Wikipedia-Archiv erreichbar — die Schnellsuche '
+                 + 'hat nichts zum Nachschlagen.\n\n'
+                 + 'Das liegt nicht an deiner Frage. Diese Seite liegt im Internet; '
+                 + 'das Archiv liegt auf den Geräten im Netz.\n\n'
+                 + 'Was hier trotzdem geht:\n'
+                 + '• 🤖 KI-Assistent — antwortet über ein Gerät im Netz, und '
+                 + 'wenn dort ein Archiv liegt, mit Wikipedia-Bezug\n'
+                 + '• 🆘 Notfall — festes Merkblatt, ohne KI und ohne Archiv\n'
+                 + '• 💬 Mesh-Funk — Chat mit allen im Netz';
+        }
+        const kontext = await holeWikipediaKontext(message);
+        if (!kontext || kontext.length === 0) {
+            return 'Kein Wikipedia-Artikel zu dieser Anfrage gefunden.\n\nTipp: Versuche einen konkreteren Begriff (z. B. "Wunde" statt "verletzt").';
+        }
+        letzteAntwortMitKontext = true;
+        letzteAntwortFreiesArchiv = !!kontext.unbestaetigt;
+        letzteAntwortMedizinArchiv = !kontext.unbestaetigt
+            && istMedizinFrage(message) && await pruefeKiwix(KIWIX_MED_URL);
+        const keywords = message.toLowerCase()
+            .replace(/[?!.,;:„"]/g, '')
+            .split(/\s+/)
+            .filter(w => w.length > 3 && !RAG_STOPWORTE.has(w));
+        const teile = kontext.map(artikel => {
+            const absaetze = artikel.text.split('\n\n').filter(p => p.trim().length > 60);
+            let bester = absaetze[0] || artikel.text;
+            let score = 0;
+            for (const absatz of absaetze) {
+                const s = keywords.filter(k => absatz.toLowerCase().includes(k)).length;
+                if (s > score) { score = s; bester = absatz; }
+            }
+            const gekuerzt = bester.length > 700 ? bester.slice(0, 700) + '…' : bester;
+            return `**${artikel.titel}**\n\n${gekuerzt}`;
+        });
+        // Sternchen, nicht Unterstriche: formatMessage() kennt nur *kursiv*.
+        // Mit Unterstrichen standen sie waehrend der ganzen Entwicklung
+        // sichtbar im Text.
+        // Die Fusszeile muss sagen, WORAUS der Text stammt. "Direkt aus
+        // Wikipedia" unter einem selbst hinzugefuegten Archiv waere eine
+        // glatte Falschaussage — und zwar die gefaehrlichste Sorte, weil
+        // sie Ungeprueftem den Ruf einer geprueften Quelle leiht.
+        const fussnote = letzteAntwortFreiesArchiv
+            ? '\n\n*📄 Aus einem selbst hinzugefügten Archiv — UNBESTÄTIGT, ' +
+              'nicht von Wikipedia geprüft. Keine KI-Verarbeitung.*'
+            : '\n\n*📖 Direkt aus Wikipedia — keine KI-Verarbeitung*';
+        return teile.join('\n\n---\n\n') + fussnote;
+    }
+
+    async function sendViaLocal(message) {
+        // Schnellsuche: Wikipedia-Extraktion ohne Modell
+        if (schnellsucheAktiv) {
+            return await sendViaSchnellsuche(message);
+        }
+        // 1. Pi-eigenes llama-server-Modell — hoechste Prioritaet, wenn erreichbar
+        if (piReady) {
+            return await sendViaPi(message);
+        }
+
+        // 2. Kein Modell im Browser — bewusst. Weder diese noch die
+        //    gehostete Auslieferung laedt WebLLM; Rechenleistung kommt
+        //    entweder vom eigenen Pi (oben) oder aus dem Netz (unten).
+
+        // 3. Netz-Delegation, wenn Freigabe erteilt
+        if (window.IlijaNetwork?.getPrivateSharing()) {
+            try {
+                const r = await sendViaNetwork(message);
+                trackNetworkAnswer();
+                return r;
+            } catch(e) {
+                if (e.message !== 'PRIVATE_SHARING_DISABLED') throw e;
+            }
+        }
+
+        // 4. Kein Pi, keine Freigabe oder kein Rechenknoten → Hinweis.
+        //    Bewusst kein "lade ein Modell": diese Auslieferung kann das
+        //    nicht, und eine Aufforderung zu etwas Unmoeglichem ist die
+        //    schlechteste Fehlermeldung, die eine Krisenoberflaeche haben
+        //    kann.
+        throw new Error(PI_MOEGLICH
+            ? 'Kein lokaler KI-Knoten erreichbar und kein Rechenknoten im Netz. Die Schnellsuche funktioniert auch ohne Modell.'
+            : 'Gerade stellt kein verbundener Knoten Rechenleistung bereit. Diese Seite rechnet selbst nicht.');
+    }
+
+    async function sendViaCloud(message) {
+        const apiKey = API_KEYS[currentCloudProvider];
+        if (!apiKey) throw new Error('Kein API-Key gespeichert für ' + currentCloudProvider);
+
+        const payloadJson = pyodide.runPython(`get_payload("""${esc(message)}""", "${currentCloudProvider}")`);
+        const payload = JSON.parse(payloadJson);
+
+        const response = await fetch('proxy.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider: currentCloudProvider, api_key: apiKey, payload })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || JSON.stringify(data.error) || 'API-Fehler ' + response.status);
+
+        return pyodide.runPython(
+            `process_response("${currentCloudProvider}", '${JSON.stringify(data).replace(/'/g, "\\'")}')`
+        );
+    }
+
+    // --- Fairness-Tracking ---
+
+    function trackNetworkAnswer() {
+        const count = parseInt(localStorage.getItem('ilija_network_answers') || '0') + 1;
+        localStorage.setItem('ilija_network_answers', String(count));
+        if (count % 5 === 0) {
+            addSystemMessage(
+                `Du hast nun ${count} Antworten vom Netzwerk erhalten. ` +
+                `Bleibe fair und lade ein lokales Modell, um dich am Netzwerk zu beteiligen.`
+            );
+        }
+    }
+
+    // Send-Button aktivieren wenn Compute-Knoten verfügbar (auch ohne eigenes Modell)
+    function updateSendButtonState() {
+        if (!isReady) return;
+        const hasCompute = (window.IlijaNetwork?.getStats()?.compute_nodes > 0)
+                           && window.IlijaNetwork?.getPrivateSharing();
+        const canSend = cloudMode || hasCompute || piReady || schnellsucheAktiv;
+        document.getElementById('sendBtn').disabled      = !canSend;
+        document.getElementById('userInput').disabled    = !canSend;
+    }
+
+    // --- UI Helpers ---
+
+    function esc(str) {
+        return str.replace(/\\/g, '\\\\').replace(/"""/g, '\\"\\"\\"').replace(/\n/g, '\\n');
+    }
+
+    function addMessage(role, content, mode) {
+        const container = document.getElementById('chatContainer');
+        const div = document.createElement('div');
+        div.className = `message ${role}`;
+
+        const avatar = document.createElement('div');
+        avatar.className = `avatar ${role === 'user' ? 'user-avatar' : 'ilija-avatar'}`;
+        avatar.textContent = role === 'user' ? '👤' : 'I';
+
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        bubble.innerHTML = formatMessage(content);
+
+        if (mode) {
+            const indicator = document.createElement('div');
+            const beschriftung = {
+                'local':         '🖥️ lokal',
+                'local-rag':     '🖥️📖 lokal + Wikipedia',
+                'local-rag-med': '🖥️💊 lokal + Medizin-Wiki',
+                'local-frei':    '🖥️📄 lokal + eigenes Archiv — UNBESTÄTIGT',
+                'cloud':         '☁️ cloud',
+                'schnell':       '🔍📖 Schnellsuche + Wikipedia',
+                'schnell-med':   '🔍💊 Schnellsuche + Medizin-Wiki',
+                'schnell-frei':  '🔍📄 eigenes Archiv — UNBESTÄTIGT',
+                'schnell-leer':  '🔍 Schnellsuche (kein Treffer)',
+                'schnell-kein-archiv': '🔍 kein Archiv auf diesem Gerät',
+            }[mode] || mode;
+            // Unbestaetigtes sieht anders aus als Geprueftes. Ein Kennzeichen,
+            // das man fuer dasselbe halten kann, ist keines.
+            const istFrei = mode === 'local-frei' || mode === 'schnell-frei';
+            indicator.className = `mode-indicator ${mode === 'cloud' ? 'mode-cloud' : 'mode-local'}`;
+            if (istFrei) indicator.style.cssText = 'color:#c68a42;opacity:0.9;font-weight:600;';
+            indicator.textContent = beschriftung;
+            bubble.appendChild(indicator);
+        }
+
+        div.appendChild(avatar);
+        div.appendChild(bubble);
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // Haengt unter die letzte KI-Antwort einen Hinweis auf den Archiv-Eintrag,
+    // auf den sie sich stuetzt — mit einem Knopf, der ihn WOERTLICH zeigt.
+    //
+    // Der Sinn ist nicht Bequemlichkeit, sondern Nachpruefbarkeit: Am
+    // 10.08.2026 fasste das Modell einen korrekten Archivtext so zusammen,
+    // dass eine erfundene Diagnose-Aufloesung dabei herauskam. Wer die Quelle
+    // danebenlegen kann, sieht so etwas sofort.
+    //
+    // Bei Nachschlagefragen ist der Hinweis deutlicher formuliert, weil das
+    // Modell dort nachweislich nichts hinzufuegt ausser Risiko.
+    function addArchivHinweis(frage) {
+        if (!letzterArtikel) return;
+        const container = document.getElementById('chatContainer');
+        const bubbles = container.querySelectorAll('.message.assistant .bubble');
+        const ziel = bubbles[bubbles.length - 1];
+        if (!ziel) return;
+
+        // Den Artikel FESTHALTEN. Ohne diese Kopie zeigt der Knopf nach der
+        // naechsten Frage den dann aktuellen Artikel — also nicht den, auf
+        // den sich die Antwort darueber stuetzt.
+        const artikel = letzterArtikel;
+
+        const box = document.createElement('div');
+        box.className = 'archiv-hinweis';
+        const text = document.createElement('span');
+        // Im Notfall zuerst und am deutlichsten: Die Zusammenfassung kann
+        // Schritte weglassen, der Artikel nicht.
+        text.textContent = letzterNotfall
+            ? `⚠️ Im Archiv-Eintrag „${artikel.titel}" steht die vollständige Anleitung — meine Zusammenfassung kann Schritte auslassen.`
+            : letzterArtikelUnbestaetigt
+            ? `📄 Quelle: „${artikel.titel}" aus einem selbst hinzugefügten Archiv — UNBESTÄTIGT.`
+            : istNachschlagefrage(frage)
+            ? `📖 Zum Nachschlagen ist der Archiv-Eintrag „${artikel.titel}" verlässlicher als meine Zusammenfassung.`
+            : `📖 Grundlage dieser Antwort: „${artikel.titel}"`;
+
+        const knopf = document.createElement('button');
+        knopf.className = 'archiv-knopf';
+        knopf.textContent = 'Wörtlich anzeigen';
+        knopf.onclick = () => {
+            knopf.disabled = true;
+            knopf.textContent = 'angezeigt';
+            addMessage('assistant',
+                `**${artikel.titel}**\n\n${artikel.text}\n\n*📖 Direkt aus dem Archiv — keine KI-Verarbeitung*`,
+                'schnell');
+        };
+
+        box.appendChild(text);
+        box.appendChild(knopf);
+        ziel.appendChild(box);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // --- NOTFALL-MERKBLATT ---------------------------------------------
+    //
+    // Fester Text. Kein Modell, kein Archiv, keine Suche, kein Netz.
+    //
+    // Warum das die unterste Ebene ist: Am 10.08.2026 antwortete das Modell
+    // auf "schlagader gerissen" mit "Druck auf die Verletzung VERMEIDEN" —
+    // dem Gegenteil der lebensrettenden Massnahme. Die Notfall-Zuordnung
+    // (NOTFALL_ZUORDNUNG) faengt inzwischen dreizehn Lagen ab, aber sie
+    // braucht ein Archiv. Faellt auch das aus, bleibt nur noch das hier.
+    //
+    // Deshalb steht es NICHT unter einer Bedingung: Der Knopf ist immer da,
+    // der Text ist immer vollstaendig, und er ist der einzige Teil von
+    // Ilija, der nichts berechnet.
+    //
+    // ACHTUNG BEI AENDERUNGEN: Der Abschnitt "niemals" ist kein Beiwerk.
+    // Jeder Eintrag darin ist ein Fehler, den Menschen unter Druck
+    // tatsaechlich machen — und "Druck vermeiden" war genau so einer.
+    //
+    // Grundlage: gaengiger Erste-Hilfe-Konsens (DRK / ERC-Leitlinien).
+    // Entworfen von Claude, MUSS von einem Menschen gegengelesen werden.
+    const MERKBLATT = [
+        {
+            titel: 'Starke Blutung · Schlagader',
+            sofort: [
+                'Eigenschutz: Handschuhe, notfalls Plastiktüte über die Hand.',
+                'MIT DER HAND FEST AUF DIE WUNDE DRÜCKEN. Nicht nachlassen.',
+                'Wenn möglich: Arm oder Bein hochhalten.',
+                'Druckverband anlegen — der Druck bleibt dabei bestehen.',
+                'Blutet es durch: zweiten Verband darüber. Den ersten NICHT abnehmen.',
+                'Lässt es sich nicht stillen: oberhalb abbinden (nur Arm/Bein), ' +
+                'Uhrzeit notieren.',
+            ],
+            niemals: [
+                'Den Druck lockern, um „nachzusehen".',
+                'Einen steckenden Fremdkörper herausziehen — er stopft die Wunde.',
+                'Eine stark blutende Wunde auswaschen.',
+                'Eine einmal angelegte Abbindung wieder lösen.',
+            ],
+            artikel: 'Blutstillung',
+        },
+        {
+            titel: 'Bewusstlos · atmet NICHT',
+            sofort: [
+                'Laut ansprechen, an den Schultern rütteln.',
+                'Atmung prüfen — höchstens 10 Sekunden: sehen, hören, fühlen.',
+                'Keine normale Atmung → sofort drücken:',
+                'Mitte des Brustkorbs, 5–6 cm tief, 100–120 mal pro Minute.',
+                '30 mal drücken, dann 2 mal beatmen.',
+                'Beatmung nicht möglich oder nicht gewollt? NUR DRÜCKEN, ohne Pause.',
+                'Weitermachen, bis die Person sich bewegt oder jemand übernimmt.',
+            ],
+            niemals: [
+                'Warten, ob „von selbst" wieder Atmung einsetzt.',
+                'Zu zaghaft drücken — gebrochene Rippen sind hinnehmbar, ein ' +
+                'stehendes Herz nicht.',
+                'Allein aufhören, solange jemand ablösen könnte.',
+            ],
+            artikel: 'Herz-Lungen-Wiederbelebung',
+        },
+        {
+            titel: 'Bewusstlos · atmet',
+            sofort: [
+                'Stabile Seitenlage:',
+                'Nahen Arm nach oben anwinkeln.',
+                'Fernen Arm über die Brust, Handrücken an die Wange.',
+                'Fernes Bein am Knie beugen, daran zu dir herüberziehen.',
+                'Kopf nackenwärts überstrecken, Mund öffnen.',
+                'Atmung immer wieder prüfen. Zudecken.',
+            ],
+            niemals: [
+                'Allein lassen.',
+                'Etwas zu trinken geben.',
+                'Ein Kissen unter den Kopf legen — das verschließt den Atemweg.',
+            ],
+            artikel: 'Stabile Seitenlage',
+        },
+        {
+            titel: 'Verbrennung · Verbrühung',
+            sofort: [
+                'Hitzequelle weg, brennende Kleidung löschen.',
+                'Kleine Fläche (kleiner als eine Handfläche): 10–20 Minuten mit ' +
+                'handwarmem Wasser kühlen.',
+                'Große Fläche: nur kurz kühlen, höchstens 10 Minuten — sonst ' +
+                'unterkühlt die Person.',
+                'Locker mit sauberem, fusselfreiem Tuch abdecken.',
+            ],
+            niemals: [
+                'Eis oder eiskaltes Wasser.',
+                'Salbe, Mehl, Butter, Zahnpasta, Öl.',
+                'Brandblasen öffnen.',
+                'Festgebrannte Kleidung abziehen — herumschneiden.',
+            ],
+            artikel: 'Verbrennung (Medizin)',
+        },
+        {
+            titel: 'Vergiftung',
+            sofort: [
+                'Reste und Verpackung aufheben — sie sagen, was es war.',
+                'Bei Bewusstsein: Mund ausspülen, in kleinen Schlucken Wasser.',
+                'Ruhig lagern, ständig beobachten.',
+                'Bewusstlos, aber Atmung vorhanden → stabile Seitenlage.',
+            ],
+            niemals: [
+                'ERBRECHEN AUSLÖSEN. Ätzendes verbrennt den Weg ein zweites Mal.',
+                'Milch geben — sie beschleunigt die Aufnahme vieler Gifte.',
+                'Salzwasser.',
+            ],
+            artikel: 'Vergiftung',
+        },
+        {
+            titel: 'Unterkühlung',
+            sofort: [
+                'Aus Kälte und Nässe holen, vor Wind schützen.',
+                'Nasse Kleidung entfernen, trocken einpacken — Kopf nicht vergessen.',
+                'SEHR VORSICHTIG bewegen.',
+                'Bei Bewusstsein: warme, gezuckerte Getränke.',
+            ],
+            niemals: [
+                'Reiben oder massieren.',
+                'Alkohol.',
+                'Heißes Bad, Heizlüfter, direkte Hitze.',
+                'Ruckartig bewegen — das kann das Herz aus dem Takt bringen.',
+            ],
+            artikel: 'Hypothermie',
+        },
+        {
+            titel: 'Knochenbruch',
+            sofort: [
+                'In der vorgefundenen Stellung ruhigstellen.',
+                'Mit Decken, Kleidung, Polstern abstützen.',
+                'Offene Wunde keimfrei abdecken.',
+                'Kühlen — nicht direkt auf die Haut.',
+            ],
+            niemals: [
+                'Einrenken oder geradeziehen.',
+                'Bei Verdacht auf Bein-, Becken- oder Wirbelbruch aufstehen lassen.',
+            ],
+            artikel: 'Knochenbruch',
+        },
+        {
+            titel: 'Stromunfall',
+            sofort: [
+                'ERST STROM ABSCHALTEN. Sicherung, Stecker, Hauptschalter.',
+                'Hochspannung (Bahn, Freileitung): Abstand halten, nicht nähern.',
+                'Erst danach anfassen.',
+                'Bewusstsein und Atmung prüfen — bei Stromunfall häufig Herzstillstand.',
+                'Verbrennungen an Ein- und Austrittsstelle suchen.',
+            ],
+            niemals: [
+                'Die Person berühren, solange Strom anliegt — du wirst das zweite Opfer.',
+                'Wasser verwenden.',
+            ],
+            artikel: 'Stromunfall',
+        },
+    ];
+
+    function oeffneMerkblatt() {
+        const alt = document.getElementById('merkblattOverlay');
+        if (alt) { alt.remove(); return; }
+
+        const o = document.createElement('div');
+        o.id = 'merkblattOverlay';
+        o.style.cssText =
+            'position:fixed; inset:0; z-index:10000; background:#17150ff2;' +
+            'overflow-y:auto; padding:20px; font-size:14px; line-height:1.6;';
+
+        const zu = () => o.remove();
+        o.addEventListener('click', (e) => { if (e.target === o) zu(); });
+
+        const kasten = document.createElement('div');
+        kasten.style.cssText = 'max-width:760px; margin:0 auto;';
+
+        // Kopf: Der ehrliche Rahmen. Dieses Merkblatt ist fuer den Fall
+        // gedacht, dass KEIN Notruf erreichbar ist — aber wer es in
+        // normalen Zeiten oeffnet, muss zuerst 112 waehlen. Beides muss
+        // dastehen, sonst ist eines davon falsch.
+        const kopf = document.createElement('div');
+        kopf.style.cssText =
+            'border:1px solid #c1442a55; border-radius:10px; padding:14px 16px;' +
+            'margin-bottom:18px; background:#c1442a0d;';
+        kopf.innerHTML =
+            '<div style="font-size:17px;font-weight:700;color:#c1442a;margin-bottom:8px;">' +
+            '🆘 Notfall-Merkblatt</div>' +
+            '<div style="color:#ece4d3;">' +
+            '<b>Ist ein Notruf möglich: zuerst 112.</b> Nichts hier ersetzt das.<br>' +
+            'Dieses Merkblatt ist für den Fall, dass niemand erreichbar ist.' +
+            '</div>' +
+            '<div style="color:#9c9184;font-size:12px;margin-top:8px;">' +
+            'Fester Text — keine KI, kein Archiv, keine Suche. Er steht auch dann ' +
+            'noch zur Verfügung, wenn alles andere ausfällt.</div>' +
+            // Der Weg zur Fassung, die noch eine Ebene tiefer liegt:
+            // notfall.html braucht kein JavaScript, keinen Server und keine
+            // Schriftart von aussen. Sie oeffnet sich per Doppelklick, ist im
+            // Texteditor lesbar und laesst sich ausdrucken. Wer sie einmal
+            // ausdruckt, ist auch dann versorgt, wenn kein Geraet mehr laeuft.
+            '<div style="margin-top:10px;">' +
+            '<a href="notfall.html" target="_blank" rel="noopener" ' +
+            'style="color:#c68a42;font-size:12.5px;">' +
+            '🖨 Als eigene Seite öffnen — ohne Programm lesbar, zum Ausdrucken</a>' +
+            '</div>';
+        kasten.appendChild(kopf);
+
+        for (const k of MERKBLATT) {
+            const karte = document.createElement('div');
+            karte.style.cssText =
+                'border:1px solid #3a3529; border-radius:10px; padding:14px 16px;' +
+                'margin-bottom:12px; background:#1f1c16;';
+            const liste = (eintraege, farbe) => eintraege
+                .map(e => `<li style="margin-bottom:4px;">${e}</li>`).join('');
+            karte.innerHTML =
+                `<div style="font-size:16px;font-weight:700;color:#ece4d3;margin-bottom:10px;">
+                     ${k.titel}</div>
+                 <div style="color:#5ba05b;font-weight:600;font-size:12px;
+                             letter-spacing:0.5px;">SOFORT</div>
+                 <ul style="margin:6px 0 12px 18px;color:#ece4d3;">${liste(k.sofort)}</ul>
+                 <div style="color:#c1442a;font-weight:600;font-size:12px;
+                             letter-spacing:0.5px;">NIEMALS</div>
+                 <ul style="margin:6px 0 0 18px;color:#d3c6b4;">${liste(k.niemals)}</ul>`;
+
+            // Verweis auf den Archivartikel — nur wenn ein Archiv da ist.
+            // Ohne Archiv waere es ein toter Hinweis, und gerade hier darf
+            // nichts ins Leere zeigen.
+            if (archivVerfuegbar.length) {
+                const a = document.createElement('a');
+                a.href = archivVerfuegbar[0].url + '/search?pattern=' +
+                         encodeURIComponent(k.artikel);
+                a.target = '_blank'; a.rel = 'noopener';
+                a.textContent = `📖 Ausführlich: ${k.artikel}`;
+                a.style.cssText =
+                    'display:inline-block;margin-top:10px;font-size:12px;' +
+                    'color:#8aa87a;text-decoration:none;';
+                karte.appendChild(a);
+            }
+            kasten.appendChild(karte);
+        }
+
+        const fuss = document.createElement('div');
+        fuss.style.cssText = 'color:#9c9184;font-size:11px;margin:6px 0 24px;';
+        fuss.textContent =
+            'Grundlage: gängiger Erste-Hilfe-Konsens (DRK / ERC). ' +
+            'Ersetzt keinen Erste-Hilfe-Kurs — mach einen, solange es geht.';
+        kasten.appendChild(fuss);
+
+        const knopf = document.createElement('button');
+        knopf.textContent = 'Schließen';
+        knopf.className = 'btn btn-ghost';
+        knopf.style.cssText = 'display:block;margin:0 auto 30px;padding:8px 24px;';
+        knopf.onclick = zu;
+        kasten.appendChild(knopf);
+
+        o.appendChild(kasten);
+        document.body.appendChild(o);
+        document.addEventListener('keydown', function esc(e) {
+            if (e.key === 'Escape') { zu(); document.removeEventListener('keydown', esc); }
+        });
+    }
+
+    // Kopfzeilen-Menue: alles, was nicht taeglich gebraucht wird.
+    function toggleKopfMenue(e) {
+        if (e) e.stopPropagation();
+        const m = document.getElementById('kopfMenue');
+        if (!m) return;
+        const offen = m.classList.toggle('offen');
+        if (offen) {
+            // Ein Klick daneben schliesst wieder — sonst bleibt es stehen
+            // und verdeckt den Verlauf.
+            setTimeout(() => {
+                const zu = (ev) => {
+                    if (!m.contains(ev.target)) {
+                        m.classList.remove('offen');
+                        document.removeEventListener('click', zu);
+                    }
+                };
+                document.addEventListener('click', zu);
+            }, 0);
+        }
+    }
+
+    // --- Archiv im Browser durchsuchen ---
+    //
+    // kiwix-serve bringt seine eigene Suchoberflaeche mit: Volltextsuche,
+    // Artikelansicht, Querverweise — alles offline. Etwas Eigenes danebenzu-
+    // bauen waere schlechter und muesste dieselben Fehler noch einmal machen.
+    // Der Knopf verlinkt sie daher direkt.
+    //
+    // Er erscheint NUR, wenn ein Archiv wirklich antwortet. Auf der
+    // gehosteten Instanz gibt es kein kiwix, und auf HTTPS waere
+    // http://<host>:8081 ohnehin Mixed Content — ein Knopf, der dort ins
+    // Leere fuehrt, waere schlimmer als gar keiner.
+    const ARCHIV_ZIELE = [
+        { url: KIWIX_URL,     name: 'Allgemeinwissen' },
+        { url: KIWIX_MED_URL, name: 'Medizin' },
+        // Auch im Menue gekennzeichnet — wer selbst darin liest, soll
+        // ebenfalls wissen, dass diese Inhalte niemand geprueft hat.
+        { url: KIWIX_FREI_URL, name: 'Eigene Archive (unbestätigt)' },
+        // Fernarchive kommen ZULETZT und nur, wenn lokal keines antwortet
+        // (siehe zeigeArchivKnopf). `fern` bedeutet: nicht direkt anklickbar
+        // -- der Rechner, auf dem das Archiv liegt, ist von hier aus nicht
+        // erreichbar, sonst braeuchte es diesen Weg nicht.
+        { url: TUNNEL_ALLGEMEIN, name: 'Allgemeinwissen (Fernarchiv)', fern: true },
+        { url: TUNNEL_MEDIZIN,   name: 'Medizin (Fernarchiv)',         fern: true },
+    ];
+    let archivVerfuegbar = [];
+    // Ob ueberhaupt schon nachgesehen wurde. Ohne diese Kennung ist das
+    // leere Startarray nicht von "geprueft, nichts gefunden" zu
+    // unterscheiden — und der Hinweis behauptete auf einem Geraet MIT
+    // Archiv, es gebe keines. Genau dieselbe Verwechslung wie an drei
+    // anderen Stellen heute: ein Anfangswert, der sich als Ergebnis liest.
+    let archivGeprueft = false;
+
+    async function zeigeArchivKnopf() {
+        const knopf = document.getElementById('btnArchiv');
+        if (!knopf) return;
+        const da = [];
+        for (const z of ARCHIV_ZIELE) {
+            // Lokal schlaegt fern. Die Fernarchive stehen in ARCHIV_ZIELE
+            // hinten, also genuegt dieser eine Blick zurueck.
+            if (z.fern && da.length) continue;
+            if (await pruefeKiwix(z.url)) da.push(z);
+        }
+        archivVerfuegbar = da;
+        archivGeprueft   = true;
+        aktualisiereKiHinweis();   // Archivlage ist jetzt bekannt
+        knopf.style.display = da.length ? '' : 'none';
+        knopf.title = da.length === 1
+            ? `Archiv „${da[0].name}" durchsuchen`
+            : 'Archive durchsuchen';
+    }
+
+    // Zeigt einen Artikel aus einem Fernarchiv im Fenster an.
+    //
+    // Bewusst als Text und ueber textContent, nicht als HTML: Was von einem
+    // fremden Rechner kommt, wird angezeigt, nicht ausgefuehrt. Der Agent
+    // liefert ohnehin nur Text -- diese Zeile ist die zweite Schranke, falls
+    // sich das je aendert.
+    async function zeigeFernArtikel(archiv, treffer, kasten) {
+        const alt = document.getElementById('fernArtikel');
+        if (alt) alt.remove();
+
+        const k = document.createElement('div');
+        k.id = 'fernArtikel';
+        k.style.cssText =
+            'margin:14px 0; padding:14px 16px; background:#1f1c16;' +
+            'border:1px solid #3a3529; border-radius:8px;';
+        const ti = document.createElement('div');
+        ti.textContent = treffer.titel;
+        ti.style.cssText = 'color:#ece4d3; font-size:15px; font-weight:600; margin-bottom:8px;';
+        const q = document.createElement('div');
+        q.textContent = `${archiv.name} — über den Vermittler geholt`;
+        q.style.cssText = 'color:#8aa87a; font-size:11px; margin-bottom:10px;';
+        const inhalt = document.createElement('div');
+        inhalt.textContent = 'Wird geholt…';
+        inhalt.style.cssText =
+            'color:#c9c0ae; font-size:13px; line-height:1.6; white-space:pre-wrap;';
+        const zu = document.createElement('button');
+        zu.textContent = 'Schließen';
+        zu.className = 'btn btn-ghost';
+        zu.style.cssText = 'margin-top:12px; padding:6px 16px; font-size:12px;';
+        zu.onclick = () => k.remove();
+        k.appendChild(ti); k.appendChild(q); k.appendChild(inhalt); k.appendChild(zu);
+        kasten.insertBefore(k, kasten.children[2] || null);
+
+        const text = await holeArtikelText(treffer.href, archiv.url);
+        // Kein stiller Fehlschlag: Wer nichts bekommt, muss erfahren warum.
+        // Der Unterschied zwischen "der Knoten sagt, dazu gibt es nichts" und
+        // "niemand hat geantwortet" ist fuer den Leser entscheidend.
+        inhalt.textContent = text
+            || (tunnelZustand.ok === false
+                ? `Nicht geholt: ${tunnelZustand.grund}. Der Rechner mit dem `
+                  + 'Archiv ist gerade nicht erreichbar.'
+                : 'Der Knoten hat geantwortet, konnte zu diesem Artikel aber '
+                  + 'keinen Text liefern.');
+    }
+
+    // ARCHIV-SUCHE — eigene Seite, weil kiwix eine Sache nicht kann:
+    // Allgemeinwissen und Medizin liegen auf getrennten Servern (8081/8082),
+    // also in getrennten Oberflaechen. Wer nicht weiss, in welchem Archiv
+    // sein Begriff steht, muesste zweimal suchen. Hier laeuft beides
+    // parallel und steht untereinander.
+    //
+    // Die Artikel selbst zeigt weiterhin kiwix (/content/<Buch>/<Artikel>) —
+    // mit Bildern, wenn das Archiv welche hat. Ein eigener Artikelrenderer
+    // waere Doppelarbeit und schlechter.
+    //
+    // Bewusst OHNE Umsortierung: titelGuete() ist dafuer da, einem Modell
+    // EINEN Artikel als Faktengrundlage zu geben. Hier entscheidet ein
+    // Mensch, und der soll sehen, was das Archiv wirklich hergibt —
+    // einschliesslich der Treffer, die eine Sortierung verschluckt haette.
+    function oeffneArchiv() {
+        if (!archivVerfuegbar.length) return;
+        const alt = document.getElementById('archivSuche');
+        if (alt) { alt.remove(); return; }
+
+        const o = document.createElement('div');
+        o.id = 'archivSuche';
+        o.style.cssText =
+            'position:fixed; inset:0; z-index:10000; background:#17150ff2;' +
+            'overflow-y:auto; padding:20px;';
+        const zu = () => o.remove();
+        o.addEventListener('click', (e) => { if (e.target === o) zu(); });
+
+        const kasten = document.createElement('div');
+        kasten.style.cssText = 'max-width:760px; margin:0 auto;';
+
+        const kopf = document.createElement('div');
+        kopf.style.cssText = 'display:flex; gap:8px; margin-bottom:6px;';
+        const feld = document.createElement('input');
+        feld.type = 'search';
+        feld.placeholder = 'Im Archiv nachschlagen…';
+        feld.style.cssText =
+            'flex:1; padding:11px 14px; font-size:15px; font-family:inherit;' +
+            'background:#1f1c16; color:#ece4d3; border:1px solid #3a3529;' +
+            'border-radius:8px; outline:none;';
+        const suchKnopf = document.createElement('button');
+        suchKnopf.textContent = 'Suchen';
+        suchKnopf.className = 'btn btn-ghost';
+        suchKnopf.style.cssText = 'padding:8px 20px;';
+        kopf.appendChild(feld); kopf.appendChild(suchKnopf);
+        kasten.appendChild(kopf);
+
+        const hinweis = document.createElement('div');
+        hinweis.style.cssText = 'color:#9c9184; font-size:11px; margin-bottom:14px;';
+        hinweis.textContent =
+            'Durchsucht ' + archivVerfuegbar.map(a => a.name).join(' und ') +
+            ' gleichzeitig. Artikel öffnen sich in der kiwix-Ansicht.';
+        kasten.appendChild(hinweis);
+
+        const ergebnis = document.createElement('div');
+        kasten.appendChild(ergebnis);
+
+        let laeuft = 0;
+        async function suchen() {
+            const begriff = feld.value.trim();
+            if (!begriff) return;
+            const lauf = ++laeuft;
+            ergebnis.innerHTML =
+                '<div style="color:#9c9184;font-size:13px;padding:10px 2px;">Suche…</div>';
+
+            // Beide Archive gleichzeitig, nicht nacheinander — sonst
+            // wartet man auf das langsamere doppelt.
+            const treffer = await Promise.all(archivVerfuegbar.map(async (z) => ({
+                archiv: z,
+                liste: (await sucheKiwix(begriff, z.url, 10)) || [],
+            })));
+            if (lauf !== laeuft) return;   // eine neuere Suche hat uebernommen
+
+            const gesamt = treffer.reduce((n, t) => n + t.liste.length, 0);
+            if (!gesamt) {
+                ergebnis.innerHTML =
+                    `<div style="color:#9c9184;font-size:13px;padding:10px 2px;">
+                       Kein Treffer für „${begriff}".</div>`;
+                return;
+            }
+            ergebnis.innerHTML = '';
+            for (const { archiv, liste } of treffer) {
+                if (!liste.length) continue;
+                const kopfzeile = document.createElement('div');
+                kopfzeile.style.cssText =
+                    'color:#8aa87a; font-size:11px; font-weight:600; letter-spacing:0.5px;' +
+                    'margin:14px 0 6px; text-transform:uppercase;';
+                kopfzeile.textContent = `${archiv.name} — ${liste.length} Treffer`;
+                ergebnis.appendChild(kopfzeile);
+
+                for (const t of liste) {
+                    const a = document.createElement('a');
+                    if (archiv.fern) {
+                        // Ein Fernarchiv liegt auf einem Rechner, den dieser
+                        // Browser nicht erreichen kann -- ein Link dorthin
+                        // waere ein toter Link. Der Artikeltext wird deshalb
+                        // ueber denselben Weg geholt und hier angezeigt.
+                        a.href = '#';
+                        a.addEventListener('click', (ev) => {
+                            ev.preventDefault();
+                            zeigeFernArtikel(archiv, t, kasten);
+                        });
+                    } else {
+                        a.href = archiv.url + (t.href.startsWith('/') ? t.href : '/' + t.href);
+                        a.target = '_blank'; a.rel = 'noopener';
+                    }
+                    a.style.cssText =
+                        'display:block; padding:10px 13px; margin-bottom:6px;' +
+                        'background:#1f1c16; border:1px solid #3a3529; border-radius:8px;' +
+                        'text-decoration:none;';
+                    a.onmouseenter = () => a.style.borderColor = '#4d4636';
+                    a.onmouseleave = () => a.style.borderColor = '#3a3529';
+                    const ti = document.createElement('div');
+                    ti.textContent = t.titel;
+                    ti.style.cssText = 'color:#ece4d3; font-size:14px; font-weight:600;';
+                    // Auszug saeubern. kiwix schneidet um die Fundstelle, und
+                    // die liegt oft im Literaturverzeichnis — dann steht dort
+                    // "Springer, Berlin 1960, S. 22. Literatur Walter von
+                    // Brunn: …" statt einer Auskunft. Dazu haengt in fast
+                    // jedem Medizinartikel der Standard-Hinweis, den auch der
+                    // RAG-Pfad entfernt.
+                    const sauber = String(t.text || '')
+                        .replace(/Dieser Artikel behandelt ein Gesundheitsthema[^.]*\./g, '')
+                        .replace(/Er dient weder der Selbstdiagnose[^.]*\./g, '')
+                        .replace(/Bitte hierzu den Hinweis zu Gesundheitsthemen beachten!?/g, '')
+                        .replace(/Normdaten[^.]*$/g, '')
+                        .replace(/[↑†]/g, '')
+                        .replace(/\s+/g, ' ')
+                        .replace(/^[\s…\.]+/, '')
+                        .trim();
+                    const auszug = sauber.length > 30 ? sauber.slice(0, 160).trim() + '…' : '';
+                    const sn = document.createElement('div');
+                    sn.textContent = auszug;
+                    sn.style.cssText =
+                        'color:#9c9184; font-size:12px; margin-top:3px; line-height:1.45;';
+                    a.appendChild(ti);
+                    if (auszug) a.appendChild(sn);
+                    ergebnis.appendChild(a);
+                }
+            }
+        }
+
+        suchKnopf.onclick = suchen;
+        feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') suchen(); });
+
+        const fuss = document.createElement('div');
+        fuss.style.cssText = 'margin:22px 0 30px; text-align:center;';
+        for (const z of archivVerfuegbar) {
+            if (z.fern) continue;      // dorthin fuehrt von hier kein Weg
+            const a = document.createElement('a');
+            a.href = z.url; a.target = '_blank'; a.rel = 'noopener';
+            a.textContent = `kiwix-Oberfläche: ${z.name}`;
+            a.style.cssText =
+                'color:#8aa87a; font-size:11px; text-decoration:none; margin:0 10px;';
+            fuss.appendChild(a);
+        }
+        kasten.appendChild(fuss);
+
+        const schliessen = document.createElement('button');
+        schliessen.textContent = 'Schließen';
+        schliessen.className = 'btn btn-ghost';
+        schliessen.style.cssText = 'display:block; margin:0 auto 30px; padding:8px 24px;';
+        schliessen.onclick = zu;
+        kasten.appendChild(schliessen);
+
+        o.appendChild(kasten);
+        document.body.appendChild(o);
+        feld.focus();
+        document.addEventListener('keydown', function esc(e) {
+            if (e.key === 'Escape') { zu(); document.removeEventListener('keydown', esc); }
+        });
+    }
+
+    function addSystemMessage(text) {
+        const container = document.getElementById('chatContainer');
+        const div = document.createElement('div');
+        div.className = 'message system-msg';
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        bubble.textContent = text;
+        div.appendChild(bubble);
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function addTypingIndicator() {
+        const id = 'typing-' + Date.now();
+        const container = document.getElementById('chatContainer');
+        const div = document.createElement('div');
+        div.id = id;
+        div.className = 'message assistant';
+        div.innerHTML = `<div class="avatar ilija-avatar">I</div>
+            <div class="bubble"><div class="typing-indicator">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            </div></div>`;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+        return id;
+    }
+
+    function removeTypingIndicator(id) {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    }
+
+    function formatMessage(text) {
+        return text
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/```(\w*)\n?([\s\S]*?)```/g,'<pre><code>$2</code></pre>')
+            .replace(/`([^`]+)`/g,'<code>$1</code>')
+            .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g,'<em>$1</em>')
+            .replace(/\n/g,'<br>');
+    }
+
+    function clearChat() {
+        if (isReady && pyodide) pyodide.runPython('clear_chat()');
+        piHistory = [];
+        document.getElementById('chatContainer').innerHTML = '';
+        // Auch den Mesh-Verlauf im Widget. Bis 31.08.2026 leerte dieser Knopf
+        // nur das KI-Gespraech - solange der Mesh-Verlauf ohnehin nur im
+        // Arbeitsspeicher lag, fiel das nicht auf. Jetzt ueberlebt er das
+        // Neuladen, und dann MUSS er sich loeschen lassen: Wer "Verlauf
+        // loeschen" drueckt, meint alles, was auf dem Geraet steht.
+        try { window.__owlpChat?.verlaufLoeschen?.(); } catch (_) {}
+        addSystemMessage('Gespräch zurückgesetzt.');
+    }
+
+    function handleKeyDown(e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    }
+
+    function autoResize(el) {
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+    }
+
+    function setLoadingText(text, sub) {
+        document.getElementById('loadingText').textContent = text;
+        document.getElementById('loadingSub').textContent = sub;
+    }
+
+    // --- Privacy Modal ---
+
+    function togglePrivateSharing() {
+        if (window.IlijaNetwork?.getPrivateSharing()) {
+            disablePrivateSharing();
+        } else {
+            openPrivacyModal();
+        }
+    }
+
+    function openPrivacyModal() {
+        document.getElementById('privacyModal').classList.remove('hidden');
+        document.getElementById('privacyConfirmCheck').checked = false;
+        document.getElementById('privacyConfirmBtn').disabled = true;
+    }
+
+    function cancelPrivacyOptIn() {
+        document.getElementById('privacyModal').classList.add('hidden');
+    }
+
+    function onPrivacyCheckChange() {
+        const checked = document.getElementById('privacyConfirmCheck').checked;
+        document.getElementById('privacyConfirmBtn').disabled = !checked;
+    }
+
+    function confirmPrivacyOptIn() {
+        document.getElementById('privacyModal').classList.add('hidden');
+        if (window.IlijaNetwork) window.IlijaNetwork.setPrivateSharing(true);
+        localStorage.setItem('ilija_private_sharing', '1');
+
+        const badge = document.getElementById('privacyBadge');
+        badge.className = 'privacy-indicator privacy-shared';
+        badge.textContent = '🔓 KI-Anfragen: Netz aktiv';
+
+        addSystemMessage('🔓 KI-Weiterleitung aktiviert. Deine KI-Fragen können anonym von anderen Geräten im Netz berechnet werden. Chat-Nachrichten sind davon nicht betroffen.');
+    }
+
+    function disablePrivateSharing() {
+        if (window.IlijaNetwork) window.IlijaNetwork.setPrivateSharing(false);
+        localStorage.removeItem('ilija_private_sharing');
+
+        const badge = document.getElementById('privacyBadge');
+        badge.className = 'privacy-indicator privacy-default';
+        badge.textContent = '🔒 KI-Anfragen bleiben lokal';
+
+        addSystemMessage('🔒 KI-Weiterleitung deaktiviert. KI-Anfragen werden nur noch lokal berechnet.');
+    }
+
+    // Beim Senden: Privates Teilen berücksichtigen
+    async function sendViaNetwork(message) {
+        const usePrivate = window.IlijaNetwork?.getPrivateSharing();
+        // Pi-Modus hat kein pyodide/kernel.py — nutzt dieselbe leichte
+        // piHistory wie sendViaPi() statt kernel.get_history().
+        const systemPrompt = 'Du bist Ilija, ein hilfsbereiter KI-Assistent.';
+
+        const task = {
+            messages: [
+                { role: 'system', content: systemPrompt },
+                ...piHistory,
+                { role: 'user', content: message }
+            ],
+            max_tokens: 1024,
+            temperature: 0.7
+        };
+
+        if (usePrivate) {
+            const r = await window.IlijaNetwork.requestComputePrivate(task);
+            return r.result;
+        } else {
+            throw new Error('PRIVATE_SHARING_DISABLED'); // Fallback zu lokal
+        }
+    }
+
+    // Start
+    initPyodide().catch(err => {
+        console.error('[Ilija] Startfehler:', err);
+        setLoadingText('❌ Fehler beim Laden: ' + err.message, 'Bitte Konsole (F12) prüfen');
+        // Ladebildschirm sichtbar lassen damit Nutzer die Meldung sieht
+        document.getElementById('loadingOverlay').style.display = 'flex';
+    });
+</script>
+<!-- Mesh-Funk Overlay — dockt an die bereits bestehende IlijaNetwork-
+     Verbindung an (siehe joinNetwork() oben), meldet sich NICHT neu an -->
+<div id="meshOverlayBackdrop" style="
+    display:none; position:fixed; inset:0; z-index:999997;
+    background:rgba(0,0,0,0.45);
+"></div>
+<div id="meshOverlay" style="
+    display:none; position:fixed; bottom:24px; right:24px; z-index:999998;
+    max-width:calc(100vw - 32px);
+">
+    <div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
+        <button onclick="toggleMeshOverlay()" class="btn btn-ghost" style="font-size:12px;padding:4px 10px;">Schließen ✕</button>
+    </div>
+    <div id="meshLoading" style="
+        display:none; width:380px; max-width:100%;
+        background:#1B1916; border:1px solid #3A3529; border-radius:6px;
+        padding:32px 20px; text-align:center;
+    ">
+        <div style="
+            width:22px; height:22px; margin:0 auto 14px;
+            border:2px solid #3A3529; border-top-color:#C68A42;
+            border-radius:50%;
+        " id="meshSpinner"></div>
+        <div style="color:#ECE4D3; font-size:13px; font-family:'IBM Plex Mono',monospace;" id="meshLoadingText">
+            Verbindung wird aufgebaut…
+        </div>
+    </div>
+    <div id="owlp-chat"></div>
+</div>
+<style>
+    @media (prefers-reduced-motion: no-preference) {
+        #meshSpinner { animation: meshSpin 0.8s linear infinite; }
+    }
+    @keyframes meshSpin { to { transform: rotate(360deg); } }
+
+    /* Die Grundregel fuer #meshOverlay steht jetzt oben in der Kopf-
+       Stilvorlage, VOR der Handy-Regel. Hier stand sie danach — und
+       gewann deshalb gegen die Handy-Fassung, was mich zu einem
+       !important verleitet hat, das dann das Schliessen verhindert hat. */
+</style>
+
+<script type="module">
+    // Versions-Suffix wie bei network.js und identity.js: Ein statischer
+    // Import wird vom Browser festgehalten, auch wenn der Server "no-store"
+    // schickt. Ohne diese Kennung liefe ein Geraet nach einem Update mit dem
+    // alten Widget weiter — und genau daran haengt seit 13.08.2026 die
+    // Anzeige "nicht zugestellt". Bei jeder Aenderung am Widget hochzaehlen.
+    import { mountChatWidget } from './owlp-chat-widget.js?v=20260901a';
+
+    let mounted = false;
+
+    function showLoading(text, spinning = true) {
+        document.getElementById('meshLoadingText').textContent = text;
+        document.getElementById('meshSpinner').style.display = spinning ? 'block' : 'none';
+        document.getElementById('meshLoading').style.display = 'block';
+        document.getElementById('owlp-chat').style.display = 'none';
+    }
+    function hideLoading() {
+        document.getElementById('meshLoading').style.display = 'none';
+        // Leerstring statt 'block': Damit entscheidet wieder die Stilvorlage
+        // — auf dem Handy 'flex' (bildschirmfuellend), sonst 'block'.
+        // Ein festes 'block' hier war der Grund, warum die Handy-Regel ein
+        // !important brauchte, und DAS wiederum machte showLoading()
+        // wirkungslos. Inline setzen und Inline leeren muessen zusammenpassen.
+        document.getElementById('owlp-chat').style.display = '';
+    }
+
+    // Widget sofort mounten, sobald das Netzwerk bereit ist — auch wenn
+    // das Overlay noch geschlossen ist. So ist onChat() schon registriert,
+    // bevor die erste Nachricht ueber die Rueckfallebene eintrifft.
+    // Nachrichten die vor dem ersten Oeffnen ankommen gehen nicht verloren.
+    async function earlyMount() {
+        let tries = 0;
+        while (!window.__ilijaJoinPromise && tries < 100) {
+            await new Promise(r => setTimeout(r, 100));
+            tries++;
+        }
+        if (!window.IlijaNetwork) return;
+        await window.__ilijaJoinPromise.catch(() => {});
+        if (mounted) return;
+        window.__owlpChat = mountChatWidget('#owlp-chat', window.IlijaNetwork, { ragAktiv: true });
+        mounted = true;
+        // Chat-Element initial versteckt lassen — wird erst beim Oeffnen sichtbar
+        document.getElementById('owlp-chat').style.display = 'none';
+    }
+    earlyMount();
+
+    window.toggleMeshOverlay = async function () {
+        const overlay  = document.getElementById('meshOverlay');
+        const backdrop = document.getElementById('meshOverlayBackdrop');
+        const opening  = overlay.style.display === 'none';
+
+        // Leerstring statt 'block': Damit faellt die Anzeigeart wieder an die
+        // Stilvorlage zurueck — auf dem Handy 'flex' (bildschirmfuellend mit
+        // schrumpfendem Verlauf), auf dem Rechner 'block'. Ein fest
+        // eingetragenes 'block' haette die Handy-Regel ueberstimmt, weil
+        // inline immer gewinnt.
+        overlay.style.display  = opening ? '' : 'none';
+        backdrop.style.display = opening ? 'block' : 'none';
+        if (!opening) return;
+
+        if (mounted) {
+            // Widget bereits gemountet — einfach anzeigen, Verlauf bleibt erhalten
+            hideLoading();
+            return;
+        }
+
+        try {
+            showLoading('Verbindung wird aufgebaut…');
+
+            let tries = 0;
+            while (!window.__ilijaJoinPromise && tries < 100) {
+                await new Promise(r => setTimeout(r, 100));
+                tries++;
+            }
+
+            const joined = window.__ilijaJoinPromise
+                ? await window.__ilijaJoinPromise
+                : false;
+
+            if (!window.IlijaNetwork) {
+                showLoading('Mesh-Funk nicht verfügbar — Netzwerk-Modul konnte nicht geladen werden.', false);
+                return;
+            }
+
+            if (!joined) {
+                showLoading('Netz nicht erreichbar — Fenster öffnet trotzdem, aber ohne Verbindung.');
+                await new Promise(r => setTimeout(r, 1800));
+            }
+
+            if (!mounted) {
+                window.__owlpChat = mountChatWidget('#owlp-chat', window.IlijaNetwork, { ragAktiv: true });
+                mounted = true;
+            }
+            hideLoading();
+        } catch (err) {
+            console.error('[Mesh-Funk] Fehler beim Öffnen:', err);
+            showLoading('Fehler beim Öffnen: ' + err.message + ' (Details in der Browser-Konsole, F12)', false);
+        }
+    };
+
+    document.getElementById('meshOverlayBackdrop')
+        .addEventListener('click', () => window.toggleMeshOverlay());
+
+    // ── HANDY-TASTATUR ───────────────────────────────────────────────
+    //
+    // Wenn auf dem Handy die Tastatur aufgeht, verkleinert sie das
+    // SICHTBARE Fenster — aber nicht das Layout-Fenster. Eine Seite mit
+    // height:100vh bleibt bildschirmhoch, und alles am unteren Rand
+    // rutscht hinter die Tastatur. Genau dort steht das Eingabefeld.
+    //
+    // 100dvh loest das in modernen Browsern von selbst. Hier wird zusaetzlich
+    // GEMESSEN, damit es auch dort stimmt, wo dvh fehlt oder ungenau ist
+    // (aeltere Android-WebViews, iOS-Eigenheiten). Gemessen schlaegt geraten.
+    (function tastaturHoehe() {
+        const vv = window.visualViewport;
+        if (!vv) return;                       // alter Browser: dvh/vh muss reichen
+        let letzte = 0;
+        const setzen = () => {
+            const h = Math.round(vv.height);
+            if (h === letzte) return;
+            letzte = h;
+            document.documentElement.style.setProperty('--sicht', h + 'px');
+        };
+        vv.addEventListener('resize', setzen);
+        vv.addEventListener('scroll', setzen);
+        setzen();
+    })();
+
+    // Und beim Hineintippen sicherstellen, dass das Feld auch wirklich
+    // im Bild steht. Die Hoehenkorrektur allein reicht nicht: Manche
+    // Browser scrollen beim Fokus an eine andere Stelle.
+    (function eingabeImBlick() {
+        const feld = document.getElementById('userInput')
+                  || document.querySelector('.input-area textarea');
+        if (!feld) return;
+        const heran = () => {
+            // Kurz warten: Die Tastatur faehrt animiert hoch, vorher ist
+            // die gemessene Hoehe noch die alte.
+            setTimeout(() => feld.scrollIntoView({ block: 'nearest' }), 250);
+        };
+        feld.addEventListener('focus', heran);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', () => {
+                if (document.activeElement === feld) heran();
+            });
+        }
+    })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netzwerk erweitern — Eulennetzwerk</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #17150f;
+    color: #ece4d3;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    padding: 28px 20px 48px;
+  }
+
+  .seite { max-width: 480px; margin: 0 auto; }
+
+  .kopf { text-align: center; margin-bottom: 32px; }
+  .kopf-icon { font-size: 52px; line-height: 1; margin-bottom: 10px; }
+  .kopf h1 { font-size: 22px; font-weight: 700; color: #c68a42; margin-bottom: 6px; }
+  .kopf p { font-size: 14px; color: #6e675c; line-height: 1.6; }
+
+  /* ─── Methoden-Karten ─── */
+  .methode {
+    background: #1f1c16;
+    border: 1px solid #3a3529;
+    border-radius: 16px;
+    padding: 28px 24px;
+    margin-bottom: 20px;
+  }
+
+  .methode-kopf {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .badge-gruen  { background: #5ba05b; color: #cfe0c2; }
+  .badge-amber  { background: #c68a42; color: #17150f; }
+
+  .methode-titel { font-size: 17px; font-weight: 700; color: #ece4d3; line-height: 1.3; }
+  .methode-icon  { font-size: 28px; }
+
+  /* ─── Schritte ─── */
+  .schritt { display: flex; gap: 16px; margin-bottom: 20px; align-items: flex-start; }
+  .schritt:last-child { margin-bottom: 0; }
+
+  .schritt-nr {
+    min-width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #3a3529;
+    color: #c68a42;
+    font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+
+  .schritt-text { font-size: 14px; line-height: 1.65; color: #9c9184; }
+  .schritt-text strong { color: #ece4d3; font-weight: 600; }
+  .schritt-text em { font-style: normal; color: #c1442a; }
+
+  .schritt-bild {
+    margin-top: 10px;
+    background: #17150f;
+    border: 1px solid #4d4636;
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hinweis {
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-top: 20px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .hinweis-ok  { background: #1f2418; border: 1px solid #2c3a26; color: #8aa87a; }
+  .hinweis-tip { background: #1f1c16; border: 1px solid #3a3529; color: #9c9184; }
+  .hinweis-warn { background: #241a14; border: 1px solid #3a231c; color: #c9705a; }
+
+  .trenner { border: none; border-top: 1px solid #4d4636; margin: 8px 0 20px; }
+
+  /* ─── Router-Auswähler ─── */
+  .router-frage {
+    font-size: 14px;
+    color: #9c9184;
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+
+  .router-auswahl {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .router-btn {
+    flex: 1;
+    min-width: 120px;
+    background: #17150f;
+    border: 1px solid #3a3529;
+    border-radius: 12px;
+    padding: 14px 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.15s, background 0.15s;
+    color: #ece4d3;
+  }
+
+  .router-btn:hover { border-color: #6e675c; background: #201d16; }
+
+  .router-btn.aktiv {
+    border-color: #c68a42;
+    background: rgba(198,138,66,0.08);
+  }
+
+  .router-btn .r-icon { font-size: 26px; margin-bottom: 6px; }
+  .router-btn .r-name { font-size: 13px; font-weight: 600; color: #ece4d3; }
+  .router-btn .r-sub  { font-size: 11px; color: #6e675c; margin-top: 2px; }
+
+  /* ─── Router-Inhalte ─── */
+  .router-inhalt { display: none; }
+  .router-inhalt.sichtbar { display: block; }
+
+  .wps-schritte {
+    display: flex;
+    gap: 0;
+    margin: 16px 0;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wps-box {
+    background: #17150f;
+    border: 1px solid #4d4636;
+    border-radius: 10px;
+    padding: 14px 12px;
+    text-align: center;
+    flex: 1;
+  }
+
+  .wps-box .w-icon { font-size: 24px; margin-bottom: 4px; }
+  .wps-box .w-text { font-size: 11px; color: #6e675c; line-height: 1.4; }
+  .wps-box .w-name { font-size: 12px; font-weight: 600; color: #ece4d3; margin-bottom: 4px; }
+
+  .wps-pfeil { font-size: 20px; color: #3a3529; padding: 0 8px; flex-shrink: 0; }
+
+  /* ─── Fußzeile ─── */
+  .frage {
+    font-size: 12px; color: #6e675c;
+    margin-bottom: 20px;
+    text-align: center; padding: 0 8px; line-height: 1.5;
+  }
+
+  .btn-zurueck {
+    display: block; text-align: center;
+    padding: 13px;
+    background: transparent;
+    color: #c68a42;
+    font-size: 15px; font-weight: 600;
+    border: 1px solid #3a3529;
+    border-radius: 10px;
+    text-decoration: none;
+    transition: border-color 0.15s;
+  }
+  .btn-zurueck:hover { border-color: #c68a42; }
+
+  @media (max-width: 400px) {
+    .methode { padding: 22px 16px; }
+    .kopf h1 { font-size: 19px; }
+    .router-btn { min-width: 90px; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+  <div class="kopf">
+    <div class="kopf-icon">🌐</div>
+    <h1>Netzwerk erweitern</h1>
+    <p>So verbindest du deinen Router mit dem<br>Eulennetzwerk des Nachbarn.</p>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       OPTION A — WLAN (router-spezifisch)
+  ══════════════════════════════════════════ -->
+  <div class="methode">
+    <div class="methode-kopf">
+      <span class="methode-icon">📡</span>
+      <div>
+        <div style="margin-bottom:4px"><span class="badge badge-amber">Für Nachbarn nebenan — kein Kabel nötig</span></div>
+        <div class="methode-titel">WLAN-Verbindung zum Nachbar-Router</div>
+      </div>
+    </div>
+
+    <div class="router-frage">Welchen Router hast du?</div>
+
+    <div class="router-auswahl">
+      <button class="router-btn" onclick="waehlRouter('fritz')" id="btn-fritz">
+        <div class="r-icon">🔴</div>
+        <div class="r-name">FRITZ!Box</div>
+        <div class="r-sub">AVM</div>
+      </button>
+      <button class="router-btn" onclick="waehlRouter('speedport')" id="btn-speedport">
+        <div class="r-icon">🩷</div>
+        <div class="r-name">Speedport</div>
+        <div class="r-sub">Telekom</div>
+      </button>
+      <button class="router-btn" onclick="waehlRouter('tplink')" id="btn-tplink">
+        <div class="r-icon">🟢</div>
+        <div class="r-name">TP-Link</div>
+        <div class="r-sub">Archer / Deco</div>
+      </button>
+      <button class="router-btn" onclick="waehlRouter('asus')" id="btn-asus">
+        <div class="r-icon">🔵</div>
+        <div class="r-name">ASUS</div>
+        <div class="r-sub">Router / AiMesh</div>
+      </button>
+      <button class="router-btn" onclick="waehlRouter('vodafone')" id="btn-vodafone">
+        <div class="r-icon">🔴</div>
+        <div class="r-name">Vodafone</div>
+        <div class="r-sub">Station / Box</div>
+      </button>
+      <button class="router-btn" onclick="waehlRouter('o2')" id="btn-o2">
+        <div class="r-icon">🔵</div>
+        <div class="r-name">O2</div>
+        <div class="r-sub">HomeBox</div>
+      </button>
+    </div>
+
+
+    <!-- ── Fritzbox ── -->
+    <div class="router-inhalt" id="inhalt-fritz">
+
+      <div class="hinweis hinweis-tip" style="margin-top:0; margin-bottom:20px;">
+        💡 Beide haben eine Fritzbox? Dann klappt das per <strong>WPS-Knopf</strong> — das ist der bekannte <strong>FRITZ!Mesh</strong>-Modus. Einfacher geht's nicht.
+      </div>
+
+      <div style="font-size:13px; color:#9c9184; font-weight:600; margin-bottom:12px;">Per WPS-Knopf (empfohlen):</div>
+
+      <div class="schritt">
+        <div class="schritt-nr">1</div>
+        <div class="schritt-text">
+          Drück den <strong>WPS-Knopf</strong> an der Fritzbox des Nachbarn für ca. 3 Sekunden — eine Lampe fängt an zu blinken.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">2</div>
+        <div class="schritt-text">
+          Drück innerhalb von <strong>2 Minuten</strong> den WPS-Knopf an deiner eigenen Fritzbox. Beide verbinden sich automatisch.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">3</div>
+        <div class="schritt-text">
+          Warte bis die <strong>WLAN-Lampe dauerhaft leuchtet</strong>. Deine Fritzbox ist jetzt ein Mesh-Repeater im Netz des Nachbarn.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">4</div>
+        <div class="schritt-text">
+          Alle Geräte die sich mit deiner Fritzbox verbinden sind jetzt automatisch im Eulennetzwerk.
+        </div>
+      </div>
+
+      <hr class="trenner">
+
+      <div style="font-size:13px; color:#6e675c; margin-bottom:12px; font-weight:600;">Alternativ: manuell über die Oberfläche</div>
+
+      <div class="schritt">
+        <div class="schritt-nr">A</div>
+        <div class="schritt-text">
+          Öffne <strong>fritz.box</strong> (oder versuche die IP-Adresse: <strong>192.168.178.1</strong>) im Browser. Logge dich über die Weboberfläche ein — das Passwort steht auf der <strong>Rückseite der Fritzbox</strong>. Navigiere dann zu: <strong>Internet → Zugangsdaten</strong> → Verbindungsart: <strong>„Vorhandenes WLAN-Netzwerk nutzen"</strong>.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">B</div>
+        <div class="schritt-text">
+          Wähle das <strong>WLAN des Nachbarn</strong> aus der Liste, Passwort eingeben, <strong>Übernehmen</strong> klicken.
+        </div>
+      </div>
+
+      <div class="hinweis hinweis-ok">
+        ✅ <strong>FRITZ!Mesh</strong> bedeutet: beide Fritzboxen teilen denselben WLAN-Namen. Dein Handy wechselt automatisch zur stärksten Box — du merkst es gar nicht.
+      </div>
+    </div>
+
+
+    <!-- ── TP-Link ── -->
+    <div class="router-inhalt" id="inhalt-tplink">
+
+      <div class="hinweis hinweis-tip" style="margin-top:0; margin-bottom:20px;">
+        💡 TP-Link Archer-Router haben einen <strong>Repeater-Modus</strong> eingebaut — damit verbinden sie sich mit dem WLAN des Nachbarn und erweitern es.
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">1</div>
+        <div class="schritt-text">
+          Öffne im Browser <strong>tplinkwifi.net</strong> (oder <strong>192.168.0.1</strong>). Logge dich ein — das Passwort steht auf der <strong>Rückseite des Routers</strong>. Das ist die Benutzeroberfläche deines TP-Link.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">2</div>
+        <div class="schritt-text">
+          Geh zu <strong>Erweitert → Betriebsmodus</strong> und wähle <strong>„Range Extender"</strong> (oder „Repeater-Modus").
+          <div class="schritt-bild">
+            <svg width="200" height="70" viewBox="0 0 200 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="5" y="5" width="190" height="60" rx="8" fill="#141209" stroke="#4d4636" stroke-width="1.5"/>
+              <rect x="5" y="5" width="55" height="60" rx="8" fill="#17150f"/>
+              <text x="14" y="24" font-size="8" fill="#6e675c" font-family="Segoe UI,sans-serif">Erweitert</text>
+              <text x="14" y="38" font-size="8" fill="#6e675c" font-family="Segoe UI,sans-serif">WLAN</text>
+              <text x="14" y="52" font-size="8" fill="#c68a42" font-family="Segoe UI,sans-serif" font-weight="bold">Betriebsmodus</text>
+              <rect x="70" y="28" width="115" height="20" rx="5" fill="#1a1f14" stroke="#4a7a3a" stroke-width="1"/>
+              <text x="78" y="41" font-size="9" fill="#8aa87a" font-family="Segoe UI,sans-serif" font-weight="bold">✓ Range Extender</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">3</div>
+        <div class="schritt-text">
+          Klick auf <strong>„Scannen"</strong> oder <strong>„WLAN-Netz auswählen"</strong> — wähle das WLAN des Nachbarn aus der Liste und gib sein <strong>WLAN-Passwort</strong> ein.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">4</div>
+        <div class="schritt-text">
+          Klick auf <strong>Speichern</strong>. Der TP-Link startet neu — nach etwa einer Minute leuchtet die WLAN-Lampe dauerhaft grün.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">5</div>
+        <div class="schritt-text">
+          Fertig. Alle Geräte die sich mit deinem TP-Link verbinden sind jetzt im Eulennetzwerk.
+        </div>
+      </div>
+
+      <div class="hinweis hinweis-tip">
+        💡 <strong>TP-Link Deco?</strong> Öffne die <strong>Deco-App</strong> → Menü → Mehr → Betriebsmodus → <strong>Repeater-Modus</strong>. Danach dasselbe wie oben.
+      </div>
+    </div>
+
+
+    <!-- ── Speedport ── -->
+    <div class="router-inhalt" id="inhalt-speedport">
+
+      <div class="hinweis hinweis-tip" style="margin-top:0; margin-bottom:20px;">
+        💡 Beide haben einen Speedport? Dann klappt das per <strong>WPS-Knopf</strong> — Telekom nennt das <strong>Telekom Mesh</strong>. Genau wie bei der Fritzbox.
+      </div>
+
+      <div style="font-size:13px; color:#9c9184; font-weight:600; margin-bottom:12px;">Per WPS-Knopf (empfohlen):</div>
+
+      <div class="schritt">
+        <div class="schritt-nr">1</div>
+        <div class="schritt-text">
+          Drück den <strong>WPS-Knopf</strong> am Speedport des Nachbarn für ca. 3 Sekunden — eine Lampe fängt an zu blinken.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">2</div>
+        <div class="schritt-text">
+          Drück innerhalb von <strong>2 Minuten</strong> den WPS-Knopf an deinem eigenen Speedport. Beide verbinden sich automatisch.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">3</div>
+        <div class="schritt-text">
+          Warte bis die <strong>WLAN-Lampe dauerhaft leuchtet</strong>. Dein Speedport ist jetzt ein Mesh-Repeater im Netz des Nachbarn.
+        </div>
+      </div>
+
+      <hr class="trenner">
+
+      <div style="font-size:13px; color:#6e675c; margin-bottom:12px; font-weight:600;">Alternativ: manuell über die Oberfläche</div>
+
+      <div class="schritt">
+        <div class="schritt-nr">A</div>
+        <div class="schritt-text">
+          Öffne <strong>speedport.ip</strong> (oder <strong>192.168.2.1</strong>) im Browser. Logge dich ein — das Passwort steht auf der <strong>Rückseite des Speedport</strong>.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">B</div>
+        <div class="schritt-text">
+          Geh zu <strong>Heimnetz → WLAN</strong> und wähle <strong>„Heimnetz-Erweiterung"</strong> oder <strong>„Repeater"</strong>. Wähle das WLAN des Nachbarn aus und gib sein Passwort ein.
+        </div>
+      </div>
+
+      <div class="hinweis hinweis-ok">
+        ✅ Beim Speedport Smart 3 und 4 funktioniert der WPS-Knopf am zuverlässigsten — die manuelle Oberfläche unterscheidet sich je nach Modell etwas.
+      </div>
+    </div>
+
+
+    <!-- ── ASUS ── -->
+    <div class="router-inhalt" id="inhalt-asus">
+
+      <div class="hinweis hinweis-tip" style="margin-top:0; margin-bottom:20px;">
+        💡 ASUS-Router haben einen eingebauten <strong>Repeater-Modus</strong>. Wer zwei ASUS-Router hat kann auch <strong>AiMesh</strong> nutzen — das ist das ASUS-eigene Mesh-System.
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">1</div>
+        <div class="schritt-text">
+          Öffne im Browser <strong>router.asus.com</strong> (oder <strong>192.168.1.1</strong>). Logge dich ein — Benutzername und Passwort stehen auf der <strong>Rückseite des Routers</strong> (oft admin / admin).
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">2</div>
+        <div class="schritt-text">
+          Geh zu <strong>Administration → Betriebsmodus</strong> und wähle <strong>„Repeater-Modus"</strong>. Klick auf <strong>Speichern</strong>.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">3</div>
+        <div class="schritt-text">
+          Wähle das <strong>WLAN des Nachbarn</strong> aus der Liste und gib sein <strong>WLAN-Passwort</strong> ein. Klick auf <strong>Verbinden</strong>.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">4</div>
+        <div class="schritt-text">
+          Der Router startet neu. Nach etwa einer Minute leuchtet die <strong>WLAN-Lampe dauerhaft</strong>. Alle Geräte an deinem ASUS sind jetzt im Eulennetzwerk.
+        </div>
+      </div>
+
+      <div class="hinweis hinweis-tip">
+        💡 <strong>AiMesh (zwei ASUS-Router)?</strong> Öffne die <strong>ASUS Router App</strong> → AiMesh → Neuen Knoten hinzufügen. Dann WPS an beiden Geräten drücken.
+      </div>
+    </div>
+
+
+    <!-- ── Vodafone ── -->
+    <div class="router-inhalt" id="inhalt-vodafone">
+
+      <div class="hinweis hinweis-warn" style="margin-top:0; margin-bottom:20px;">
+        ⚠️ <strong>Vodafone Station &amp; Connect Box</strong> sind vom Provider gesperrt — ein WLAN-Repeater-Modus ist dort leider nicht möglich.
+      </div>
+
+      <div style="font-size:14px; font-weight:600; color:#ece4d3; margin-bottom:16px;">
+        Du hast zwei Möglichkeiten:
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">A</div>
+        <div class="schritt-text">
+          <strong>LAN-Kabel benutzen</strong> — das funktioniert mit jedem Router. Schau dir die Kabel-Anleitung weiter unten auf dieser Seite an.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">B</div>
+        <div class="schritt-text">
+          Du hast noch einen <strong>zweiten Router</strong> irgendwo (alter Fritzbox, TP-Link, o.ä.)? Den kannst du als Repeater einrichten — schau dir dann die Anleitung für dieses Gerät an.
+        </div>
+      </div>
+
+      <div class="hinweis hinweis-tip">
+        💡 Ein gebrauchter TP-Link Archer für 15–20&nbsp;€ reicht völlig aus um das Eulennetzwerk per WLAN zu erweitern — ohne LAN-Kabel.
+      </div>
+    </div>
+
+
+    <!-- ── O2 ── -->
+    <div class="router-inhalt" id="inhalt-o2">
+
+      <div class="hinweis hinweis-warn" style="margin-top:0; margin-bottom:20px;">
+        ⚠️ <strong>O2 HomeBox</strong> ist vom Provider gesperrt — ein WLAN-Repeater-Modus ist dort leider nicht möglich.
+      </div>
+
+      <div style="font-size:14px; font-weight:600; color:#ece4d3; margin-bottom:16px;">
+        Du hast zwei Möglichkeiten:
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">A</div>
+        <div class="schritt-text">
+          <strong>LAN-Kabel benutzen</strong> — das funktioniert mit jedem Router. Schau dir die Kabel-Anleitung weiter unten auf dieser Seite an.
+        </div>
+      </div>
+
+      <div class="schritt">
+        <div class="schritt-nr">B</div>
+        <div class="schritt-text">
+          Du hast noch einen <strong>zweiten Router</strong> (alter Fritzbox, TP-Link, ASUS o.ä.)? Den kannst du als Repeater einrichten — schau dir dann die Anleitung für dieses Gerät an.
+        </div>
+      </div>
+
+      <div class="hinweis hinweis-tip">
+        💡 Ein gebrauchter TP-Link Archer für 15–20&nbsp;€ reicht völlig aus um das Eulennetzwerk per WLAN zu erweitern — ohne LAN-Kabel.
+      </div>
+    </div>
+
+  </div><!-- ende .methode WLAN -->
+
+
+  <!-- ══════════════════════════════════════════
+       OPTION B — LAN-KABEL (Fallback)
+  ══════════════════════════════════════════ -->
+  <div class="methode">
+    <div class="methode-kopf">
+      <span class="methode-icon">🔌</span>
+      <div>
+        <div style="margin-bottom:4px"><span class="badge badge-gruen">Fallback — falls du zufällig ein langes Kabel hast</span></div>
+        <div class="methode-titel">LAN-Kabel zwischen zwei Routern</div>
+      </div>
+    </div>
+
+    <div class="schritt">
+      <div class="schritt-nr">1</div>
+      <div class="schritt-text">
+        Falls du dich schon für den Krisenfall vorbereiten möchtest: Besorg dir ein <strong>LAN-Kabel mit 20–30 Metern Länge</strong> — im Baumarkt oder online für wenige Euro erhältlich. Eignet sich gut wenn beide Router im <strong>selben Gebäude</strong> stehen.
+      </div>
+    </div>
+
+    <div class="schritt">
+      <div class="schritt-nr">2</div>
+      <div class="schritt-text">
+        Steck ein Ende in einen <strong>gelben Anschluss (LAN 1–4)</strong> an deinem Router.
+        <div class="schritt-bild">
+          <svg width="220" height="80" viewBox="0 0 220 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="10" y="20" width="200" height="44" rx="8" fill="#4d4636" stroke="#4d4636" stroke-width="1.5"/>
+            <text x="20" y="37" font-size="9" fill="#6e675c" font-family="Segoe UI,sans-serif">Dein Router (egal welcher)</text>
+            <rect x="20" y="42" width="22" height="14" rx="3" fill="#c68a42"/>
+            <text x="26" y="53" font-size="8" fill="#17150f" font-family="Segoe UI,sans-serif" font-weight="bold">1</text>
+            <rect x="48" y="42" width="22" height="14" rx="3" fill="#4d4636"/>
+            <text x="54" y="53" font-size="8" fill="#6e675c" font-family="Segoe UI,sans-serif">2</text>
+            <rect x="76" y="42" width="22" height="14" rx="3" fill="#4d4636"/>
+            <text x="82" y="53" font-size="8" fill="#6e675c" font-family="Segoe UI,sans-serif">3</text>
+            <rect x="104" y="42" width="22" height="14" rx="3" fill="#4d4636"/>
+            <text x="110" y="53" font-size="8" fill="#6e675c" font-family="Segoe UI,sans-serif">4</text>
+            <rect x="148" y="42" width="22" height="14" rx="3" fill="#7a3a28"/>
+            <text x="151" y="53" font-size="7" fill="#e0a394" font-family="Segoe UI,sans-serif">WAN</text>
+            <text x="20" y="74" font-size="8" fill="#c68a42" font-family="Segoe UI,sans-serif">← hier anstecken</text>
+            <text x="142" y="74" font-size="8" fill="#7a3a28" font-family="Segoe UI,sans-serif">nicht hier</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="schritt">
+      <div class="schritt-nr">3</div>
+      <div class="schritt-text">
+        Steck das andere Ende in einen <strong>gelben LAN-Anschluss (1–4)</strong> beim Router des Nachbarn — <em>nicht</em> den roten oder blauen WAN-Anschluss.
+      </div>
+    </div>
+
+    <div class="schritt">
+      <div class="schritt-nr">4</div>
+      <div class="schritt-text">
+        Fertig. Alle Geräte bei dir zu Hause können jetzt das Eulennetzwerk erreichen — einfach die IP-Adresse vom Nachbarn im Browser aufrufen.
+      </div>
+    </div>
+
+    <div class="hinweis hinweis-ok">
+      ✅ <strong>Funktioniert mit jedem Router</strong> — Fritzbox, TP-Link, Vodafone, egal. Stabiler als WLAN, keine Konfiguration nötig.
+    </div>
+  </div>
+
+
+  <p class="frage">Fragen? Jemanden in der Nähe fragen der sich auskennt.</p>
+
+  <a class="btn-zurueck" href="welcome.html">← Zurück zum Eulennetzwerk</a>
+
+</div>
+
+<script>
+function waehlRouter(typ) {
+  ['fritz','speedport','tplink','asus','vodafone','o2'].forEach(function(t) {
+    document.getElementById('inhalt-' + t).classList.remove('sichtbar');
+    document.getElementById('btn-' + t).classList.remove('aktiv');
+  });
+  document.getElementById('inhalt-' + typ).classList.add('sichtbar');
+  document.getElementById('btn-' + typ).classList.add('aktiv');
+}
+</script>
+</body>
+</html>
